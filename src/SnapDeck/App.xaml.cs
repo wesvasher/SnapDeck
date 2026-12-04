@@ -11,7 +11,7 @@ public partial class App : Application
     /// <summary>Starts SnapDeck without opening its window.</summary>
     public const string BackgroundArgument = "--background";
 
-    private readonly AutoStart _autoStart = new(AutoStart.WindowsRunKey, Environment.ProcessPath!);
+    private readonly AutoStart _autoStart = new(AutoStart.SettingsKey, AutoStart.WindowsRunKey, Environment.ProcessPath!);
     private Mutex? _runningMarker;
     private EventWaitHandle? _openSignal;
     private RegisteredWaitHandle? _openSignalWait;
@@ -40,6 +40,8 @@ public partial class App : Application
 
         _window = new MainWindow();
         _window.HiddenToTray += ExplainTray;
+        _window.AutoStartChangeRequested += SetAutoStart;
+        _window.ShowAutoStart(_autoStart.IsOn);
 
         _tray = new TrayIcon(() => _window.Layouts, () => _autoStart.IsOn);
         _tray.OpenRequested += OpenWindow;
@@ -50,6 +52,10 @@ public partial class App : Application
             _window.IsExiting = true;
             Shutdown();
         };
+
+        // On the first run this turns it on, and after that it keeps the startup list up to date.
+        if (AutoStart.IsSupported)
+            ChangeAutoStart(_autoStart.Apply);
 
         // Shortcuts and drag zones start with the window's handle, which doesn't need it to be visible.
         new WindowInteropHelper(_window).EnsureHandle();
@@ -104,9 +110,15 @@ public partial class App : Application
 
     private void SetAutoStart(bool on)
     {
+        ChangeAutoStart(() => _autoStart.Set(on));
+        _window?.ShowAutoStart(_autoStart.IsOn);
+    }
+
+    private void ChangeAutoStart(Action change)
+    {
         try
         {
-            _autoStart.Set(on);
+            change();
         }
         catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException)
         {

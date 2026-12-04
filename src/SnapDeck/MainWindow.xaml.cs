@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private List<Layout> _layouts = [];
     private readonly ZoneStore _zoneStore = new(ZoneStore.DefaultPath);
     private DragZoneService? _dragZones;
+    private bool _isShowingAutoStart;
 
     public MainWindow()
     {
@@ -58,8 +59,40 @@ public partial class MainWindow : Window
         if (IsExiting)
             return;
         e.Cancel = true;
+        HideToTray();
+    }
+
+    /// <summary>Without a taskbar button, Windows would shrink a minimized window to a stub on the desktop.</summary>
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        if (WindowState == WindowState.Minimized)
+            HideToTray();
+    }
+
+    private void HideToTray()
+    {
         Hide();
         HiddenToTray?.Invoke();
+    }
+
+    public event Action<bool>? AutoStartChangeRequested;
+
+    public void ShowAutoStart(bool isOn)
+    {
+        _isShowingAutoStart = true;
+        AutoStartBox.IsChecked = isOn;
+        _isShowingAutoStart = false;
+        AutoStartBox.IsEnabled = AutoStart.IsSupported;
+        if (!AutoStart.IsSupported)
+            AutoStartBox.Content = "Start with Windows (installed copy)";
+    }
+
+    // Not a Click handler, because screen readers can change the box without clicking it.
+    private void OnAutoStartChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_isShowingAutoStart)
+            AutoStartChangeRequested?.Invoke(AutoStartBox.IsChecked == true);
     }
 
     protected override void OnClosed(EventArgs e)

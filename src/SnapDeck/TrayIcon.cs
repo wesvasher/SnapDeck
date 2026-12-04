@@ -20,7 +20,8 @@ internal sealed class TrayIcon : IDisposable
 
         var open = new ToolStripMenuItem("&Open SnapDeck", null, (_, _) => OpenRequested?.Invoke());
         open.Font = new Font(open.Font, FontStyle.Bold); // Marks what clicking the icon does.
-        _autoStart.Click += (_, _) => AutoStartChangeRequested?.Invoke(!_autoStart.Checked);
+        _autoStart.Enabled = AutoStart.IsSupported;
+        _autoStart.Click +=(_, _) => AutoStartChangeRequested?.Invoke(!_autoStart.Checked);
 
         _menu.Items.AddRange([
             open,
