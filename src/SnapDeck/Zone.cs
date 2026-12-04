@@ -8,8 +8,6 @@ public sealed record Zone(double Left, double Top, double Right, double Bottom)
 {
     public static readonly Zone LeftHalf = new(0, 0, 0.5, 1);
     public static readonly Zone RightHalf = new(0.5, 0, 1, 1);
-    public static readonly Zone TopHalf = new(0, 0, 1, 0.5);
-    public static readonly Zone BottomHalf = new(0, 0.5, 1, 1);
 
     public static readonly Zone TopLeft = new(0, 0, 0.5, 0.5);
     public static readonly Zone TopRight = new(0.5, 0, 1, 0.5);

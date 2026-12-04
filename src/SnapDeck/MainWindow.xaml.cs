@@ -9,7 +9,7 @@ namespace SnapDeck;
 
 public partial class MainWindow : Window
 {
-    private HotkeyService? _hotkeys;
+    private LayoutHotkey? _hotkey;
     private List<WindowInfo> _shown = [];
     private readonly LayoutStore _layoutStore = new(LayoutStore.DefaultPath);
     private List<Layout> _layouts = [];
@@ -21,7 +21,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         UpdateLayoutButtons();
-        HotkeyList.ItemsSource = HotkeyService.Hotkeys;
+        HotkeyText.Text = $"Press {LayoutHotkey.Label} in any app to see your layouts and switch between them.";
         Activated += (_, _) =>
         {
             RefreshWindows();
@@ -36,6 +36,9 @@ public partial class MainWindow : Window
 
     public event Action? HiddenToTray;
 
+    /// <summary>Raised when the layout shortcut is pressed in any app.</summary>
+    public event Action? HudRequested;
+
     public IReadOnlyList<Layout> Layouts => _layouts;
 
     private WindowInfo? Selected => WindowList.SelectedItem as WindowInfo;
@@ -44,14 +47,12 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
 
-        _hotkeys = new HotkeyService(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!);
-        _hotkeys.ActionFailed += hotkey =>
-            StatusText.Text = $"{hotkey.Description} didn't work on that window. It may be running as administrator, " +
-                              "not responding, or there may be no other monitor.";
+        _hotkey = new LayoutHotkey(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!);
+        _hotkey.Pressed += () => HudRequested?.Invoke();
 
-        StatusText.Text = _hotkeys.Unavailable.Count == 0
-            ? "Shortcuts and drag zones keep working when you close this window. To quit, use the icon by the clock."
-            : "Already used by another app: " + string.Join(", ", _hotkeys.Unavailable.Select(h => h.Shortcut));
+        StatusText.Text = _hotkey.IsAvailable
+            ? $"Drag zones and {LayoutHotkey.Label} keep working when you close this window. To quit, use the icon by the clock."
+            : $"{LayoutHotkey.Label} is already used by another app, so it won't show your layouts.";
 
         LoadLayouts();
         StartDragZones();
@@ -106,7 +107,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _hotkeys?.Dispose();
+        _hotkey?.Dispose();
         _dragZones?.Dispose();
         base.OnClosed(e);
     }
@@ -240,6 +241,8 @@ public partial class MainWindow : Window
     /// <summary>Goes back to the zone editor, which is what SnapDeck opens with.</summary>
     public void ShowZones() => ZonesTab.IsSelected = true;
 
+    public void ShowLayoutsTab() => LayoutsTab.IsSelected = true;
+
     /// <summary>The editor shows pixel sizes for the monitor this window is on.</summary>
     private void UpdateEditorScreen()
     {
@@ -319,8 +322,8 @@ public partial class MainWindow : Window
         Activate(); // Restored windows come to the front; keep the result visible.
     }
 
-    /// <summary>Restores a layout and returns whether every window in it was put back.</summary>
-    public bool RestoreLayout(Layout layout, out string status)
+    /// <summary>Restores a layout and describes how it went.</summary>
+    public RestoreResult RestoreLayout(Layout layout, out string status)
     {
         var result = LayoutService.Restore(layout);
 
@@ -330,7 +333,7 @@ public partial class MainWindow : Window
         if (result.Failed.Count > 0)
             status += $" Couldn't move: {ListApps(result.Failed)} (running as administrator or not responding).";
         StatusText.Text = status;
-        return result.NotOpen.Count == 0 && result.Failed.Count == 0;
+        return result;
     }
 
     private static string CountWindows(int count) => count == 1 ? "1 window" : $"{count} windows";

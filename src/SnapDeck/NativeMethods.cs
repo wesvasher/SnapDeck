@@ -145,9 +145,6 @@ internal static class NativeMethods
     public static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
 
     [DllImport("user32.dll")]
-    public static extern nint GetForegroundWindow();
-
-    [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(nint hwnd);
 
     public const int ASFW_ANY = -1;

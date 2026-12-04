@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using static SnapDeck.NativeMethods;
 
@@ -49,29 +48,13 @@ internal sealed class ZoneOverlay : Window
 
     public nint Monitor { get; }
 
-    public void ShowOnMonitor()
-    {
-        var hwnd = new WindowInteropHelper(this).EnsureHandle();
-        SetWindowLong(hwnd, GWL_EXSTYLE,
-            GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
-
-        // Place it in real pixels. Showing it, or reaching a monitor with different scaling, can
-        // change its size, so place it again afterwards.
-        Place(hwnd);
-        Show();
-        Place(hwnd);
-    }
+    public void ShowOnMonitor() =>
+        MonitorCover.Show(this, Monitor, WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 
     public void Highlight(Zone? zone)
     {
         foreach (var (candidate, shape) in _shapes)
             shape.Background = ReferenceEquals(candidate, zone) ? HighlightFill : Fill;
-    }
-
-    private void Place(nint hwnd)
-    {
-        var area = WindowService.GetWorkArea(Monitor);
-        SetWindowPos(hwnd, 0, area.Left, area.Top, area.Width, area.Height, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     private void Arrange(Size size)

@@ -90,16 +90,6 @@ public static class WindowService
     /// <summary>Asks the window to close, as its X button does, so the app can still prompt to save.</summary>
     public static bool RequestClose(nint hwnd) => PostMessage(hwnd, WM_CLOSE, 0, 0);
 
-    /// <summary>The window hotkeys act on, or 0 when the desktop, taskbar or similar has focus.</summary>
-    public static nint GetActiveWindow()
-    {
-        var hwnd = GetForegroundWindow();
-        return hwnd != 0 && IsUserWindow(hwnd) ? hwnd : 0;
-    }
-
-    public static bool Snap(nint hwnd, Zone zone) =>
-        Snap(hwnd, zone, MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
-
     public static bool Snap(nint hwnd, Zone zone, nint monitor)
     {
         if (IsHungAppWindow(hwnd))
@@ -107,31 +97,6 @@ public static class WindowService
 
         RestoreIfNeeded(hwnd);
         return MoveTo(hwnd, zone.ToPixels(GetWorkArea(monitor)));
-    }
-
-    public static bool ToggleMaximize(nint hwnd) =>
-        !IsHungAppWindow(hwnd) && ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
-
-    /// <summary>Moves the window to the next monitor, keeping its relative size and position.</summary>
-    public static bool MoveToNextMonitor(nint hwnd)
-    {
-        if (IsHungAppWindow(hwnd))
-            return false;
-
-        var monitors = GetMonitors();
-        if (monitors.Count < 2)
-            return false;
-
-        var current = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        var next = monitors[(monitors.IndexOf(current) + 1) % monitors.Count];
-
-        var wasMaximized = IsZoomed(hwnd);
-        RestoreIfNeeded(hwnd);
-        var zone = Zone.FromPixels(GetVisibleBounds(hwnd), GetWorkArea(current));
-        var moved = MoveTo(hwnd, zone.ToPixels(GetWorkArea(next)));
-        if (moved && wasMaximized)
-            ShowWindow(hwnd, SW_MAXIMIZE);
-        return moved;
     }
 
     private static bool MaximizeOn(nint hwnd, nint monitor)

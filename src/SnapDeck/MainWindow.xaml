@@ -55,8 +55,9 @@
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="Layouts" Padding="14,5">
+            <TabItem x:Name="LayoutsTab" Header="Layouts" Padding="14,5">
                 <StackPanel x:Name="LayoutPanel" Margin="12" Width="360" HorizontalAlignment="Left">
+                    <TextBlock x:Name="HotkeyText" TextWrapping="Wrap" Margin="0,0,0,10" />
                     <ListBox x:Name="LayoutList" Height="260" DisplayMemberPath="Name"
                              AutomationProperties.Name="Saved layouts" SelectionChanged="OnLayoutSelectionChanged">
                         <ListBox.ItemContainerStyle>
@@ -77,22 +78,6 @@
                                  TextChanged="OnLayoutNameChanged" KeyDown="OnLayoutNameKeyDown" />
                     </DockPanel>
                 </StackPanel>
-            </TabItem>
-
-            <TabItem Header="Shortcuts" Padding="14,5">
-                <ScrollViewer Margin="12" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl x:Name="HotkeyList" Margin="0,0,10,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,0,7">
-                                    <TextBlock Text="{Binding Description}" />
-                                    <TextBlock Text="{Binding Shortcut}" FontSize="11"
-                                               Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

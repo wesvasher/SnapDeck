@@ -19,6 +19,7 @@ public partial class App : Application
     private RegisteredWaitHandle? _exitSignalWait;
     private TrayIcon? _tray;
     private MainWindow? _window;
+    private LayoutHud? _hud;
     private bool _explainedTray;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -42,12 +43,13 @@ public partial class App : Application
 
         _window = new MainWindow();
         _window.HiddenToTray += ExplainTray;
+        _window.HudRequested += ToggleHud;
         _window.AutoStartChangeRequested += SetAutoStart;
         _window.ShowAutoStart(_autoStart.IsOn);
 
         _tray = new TrayIcon(() => _window.Layouts, () => _autoStart.IsOn);
         _tray.OpenRequested += OpenWindow;
-        _tray.RestoreRequested += RestoreFromTray;
+        _tray.RestoreRequested += layout => Restore(layout);
         _tray.AutoStartChangeRequested += SetAutoStart;
         _tray.ExitRequested += Quit;
 
@@ -55,7 +57,7 @@ public partial class App : Application
         if (AutoStart.IsSupported)
             ChangeAutoStart(_autoStart.Apply);
 
-        // Shortcuts and drag zones start with the window's handle, which doesn't need it to be visible.
+        // The shortcut and drag zones start with the window's handle, which doesn't need it to be visible.
         new WindowInteropHelper(_window).EnsureHandle();
         if (!inBackground)
             OpenWindow();
@@ -110,16 +112,47 @@ public partial class App : Application
         if (_explainedTray)
             return;
         _explainedTray = true;
-        _tray?.Notify("SnapDeck is still running, so shortcuts and drag zones keep working. To quit, right-click its icon here.");
+        _tray?.Notify($"SnapDeck is still running, so drag zones and {LayoutHotkey.Label} keep working. To quit, right-click its icon here.");
     }
 
-    private void RestoreFromTray(Layout layout)
+    /// <summary>Shows the layouts on the monitor the mouse is on, or puts them away if they are already showing.</summary>
+    private void ToggleHud()
     {
         if (_window is null)
             return;
-        var complete = _window.RestoreLayout(layout, out var status);
-        if (!complete && !_window.IsVisible)
+        if (_hud is not null)
+        {
+            _hud.Finish();
+            return;
+        }
+
+        _hud = new LayoutHud(_window.Layouts);
+        _hud.Closed += (_, _) => _hud = null;
+        _hud.Chosen += layout =>
+        {
+            var front = Restore(layout);
+            if (front != 0)
+                WindowService.Focus(front);
+        };
+        _hud.OpenRequested += () =>
+        {
+            OpenWindow();
+            _window.ShowLayoutsTab();
+        };
+
+        NativeMethods.GetCursorPos(out var cursor);
+        _hud.ShowOnMonitor(NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST));
+    }
+
+    /// <summary>Restores a layout, reports any problem, and returns the window left in front.</summary>
+    private nint Restore(Layout layout)
+    {
+        if (_window is null)
+            return 0;
+        var result = _window.RestoreLayout(layout, out var status);
+        if (!result.IsComplete && !_window.IsActive)
             _tray?.Notify(status);
+        return result.Front;
     }
 
     private void SetAutoStart(bool on)

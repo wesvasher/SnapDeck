@@ -6,7 +6,11 @@ public sealed record SavedWindow(
 /// <summary>A named window arrangement. The frontmost window comes first.</summary>
 public sealed record Layout(string Name, List<SavedWindow> Windows);
 
-public sealed record RestoreResult(int Restored, List<SavedWindow> NotOpen, List<SavedWindow> Failed);
+/// <param name="Front">The restored window that ended up in front, or 0 if none is showing.</param>
+public sealed record RestoreResult(int Restored, List<SavedWindow> NotOpen, List<SavedWindow> Failed, nint Front)
+{
+    public bool IsComplete => NotOpen.Count == 0 && Failed.Count == 0;
+}
 
 /// <summary>Captures window arrangements and puts them back.</summary>
 public static class LayoutService
@@ -25,6 +29,7 @@ public static class LayoutService
         var restored = 0;
         var notOpen = new List<SavedWindow>();
         var failed = new List<SavedWindow>();
+        nint front = 0;
 
         // Each window is placed in front of the last, so work from back to front.
         foreach (var saved in Enumerable.Reverse(layout.Windows))
@@ -32,11 +37,15 @@ public static class LayoutService
             if (!matches.TryGetValue(saved, out var window))
                 notOpen.Add(saved);
             else if (WindowService.SetPosition(window.Handle, saved.Position))
+            {
                 restored++;
+                if (saved.Position.State != PlacementState.Minimized)
+                    front = window.Handle;
+            }
             else
                 failed.Add(saved);
         }
-        return new RestoreResult(restored, notOpen, failed);
+        return new RestoreResult(restored, notOpen, failed, front);
     }
 
     /// <summary>

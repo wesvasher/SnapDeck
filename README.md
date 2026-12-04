@@ -7,18 +7,13 @@ A native window manager for Windows 10, built with C# and WPF.
 - **Window list and search:** see open windows, then switch to, minimize or close them.
 - **Saved layouts:** save where your windows are under a name, then put them back later.
 - **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn.
-- **Hotkey snapping:** move the active window from any app.
+- **Layout switcher:** press Ctrl+Alt+L in any app to see your layouts and pick one.
 - **System tray:** SnapDeck runs by the clock, with no taskbar button, and starts with Windows.
 
-| Shortcut | Action |
-| --- | --- |
-| Ctrl+Alt+Arrow | Left, right, top or bottom half |
-| Ctrl+Alt+U / I / J / K | Top left, top right, bottom left or bottom right quarter |
-| Ctrl+Alt+D / F / G | Left, center or right third |
-| Ctrl+Alt+Enter | Maximize or restore |
-| Ctrl+Alt+N | Move to the next monitor |
-
 ### How layouts work
+
+Press **Ctrl+Alt+L** in any app to see every layout as a small picture. Press its number, use the arrow keys
+and Enter, or click it. Esc, or the shortcut again, closes it. Save new layouts on the **Layouts** tab.
 
 A layout remembers each window's size, position, monitor and stacking order, and whether it was
 maximized or minimized. Restoring moves windows that are already open; it doesn't start apps.
@@ -50,7 +45,7 @@ Zones are stored in `%LOCALAPPDATA%\SnapDeck\zones.json`.
 
 ### How the tray works
 
-Closing or minimizing the window hides it, and shortcuts and drag zones keep working. Click the tray icon to open it
+Closing or minimizing the window hides it, and Ctrl+Alt+L and drag zones keep working. Click the tray icon to open it
 again, or right-click it to restore a layout, change **Start with Windows**, or exit. Windows may put
 the icon behind the ^ arrow by the clock.
 
@@ -60,7 +55,7 @@ out code doesn't affect the installed copy.
 
 ## Planned
 
-- Configurable shortcuts
+- Choosing your own shortcut
 
 ## Download
 
