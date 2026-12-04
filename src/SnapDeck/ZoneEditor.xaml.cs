@@ -26,6 +26,7 @@ public partial class ZoneEditor : UserControl
     private int _selected = -1;
     private NativeMethods.RECT _screen = new() { Right = 1920, Bottom = 1080 };
     private bool _isRefreshing;
+    private (TextBox Box, int Zone, long Time)? _lastStep;
 
     private ZoneDrag? _drag;
     private int _dragIndex; // One past the end of the list while drawing a new zone.
@@ -57,6 +58,7 @@ public partial class ZoneEditor : UserControl
         Surface.ReleaseMouseCapture(); // Cancels any drag.
         _zones = zones.ToList();
         _undo.Clear();
+        _lastStep = null;
         _selected = _zones.Count > 0 ? 0 : -1;
         Refresh();
     }
@@ -71,13 +73,16 @@ public partial class ZoneEditor : UserControl
         FitSurface();
     }
 
-    private void Change(List<Zone> zones, int select)
+    /// <param name="joinLast">Makes undo treat this and the last change as one.</param>
+    private void Change(List<Zone> zones, int select, bool joinLast = false)
     {
+        _lastStep = null;
         _selected = Math.Min(select, zones.Count - 1);
         var changed = !zones.SequenceEqual(_zones);
         if (changed)
         {
-            _undo.Push(_zones);
+            if (!joinLast || _undo.Count == 0)
+                _undo.Push(_zones);
             _zones = zones;
         }
         Refresh();
@@ -89,6 +94,7 @@ public partial class ZoneEditor : UserControl
     {
         if (_drag is not null || !_undo.TryPop(out var zones))
             return;
+        _lastStep = null;
         _zones = zones;
         _selected = Math.Clamp(_selected, Math.Min(0, zones.Count - 1), zones.Count - 1);
         Refresh();
@@ -411,20 +417,33 @@ public partial class ZoneEditor : UserControl
 
     private void OnPixelBoxLostFocus(object sender, RoutedEventArgs e) => ApplyPixels((TextBox)sender, 0);
 
+    private static int StepSize => IsShiftDown ? 10 : 1;
+
+    private void OnMinusClick(object sender, RoutedEventArgs e) => StepPixels(sender, -StepSize);
+
+    private void OnPlusClick(object sender, RoutedEventArgs e) => StepPixels(sender, StepSize);
+
+    private void StepPixels(object button, int step)
+    {
+        var box = (TextBox)((FrameworkElement)button).Tag;
+        box.Focus(); // Also applies anything typed in another box.
+        ApplyPixels(box, step);
+        box.SelectAll();
+    }
+
     private void OnPixelBoxKeyDown(object sender, KeyEventArgs e)
     {
         var box = (TextBox)sender;
-        var step = IsShiftDown ? 10 : 1;
         switch (e.Key)
         {
             case Key.Enter:
                 ApplyPixels(box, 0);
                 break;
             case Key.Up:
-                ApplyPixels(box, step);
+                ApplyPixels(box, StepSize);
                 break;
             case Key.Down:
-                ApplyPixels(box, -step);
+                ApplyPixels(box, -StepSize);
                 break;
             case Key.Escape:
                 Refresh();
@@ -470,7 +489,15 @@ public partial class ZoneEditor : UserControl
                 : zone with { Top = value / height, Bottom = (value + pixels.Height) / height };
             var zones = _zones.ToList();
             zones[_selected] = changed;
-            Change(zones, _selected);
+
+            // Holding a button or key makes many small changes, which should undo together.
+            const long pause = 1000;
+            var now = Environment.TickCount64;
+            var joinLast = step != 0 && _lastStep is { } last
+                && last.Box == box && last.Zone == _selected && now - last.Time < pause;
+            Change(zones, _selected, joinLast);
+            if (step != 0)
+                _lastStep = (box, _selected, now);
         }
         else
         {

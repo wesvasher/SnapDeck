@@ -15,6 +15,15 @@
             <EventSetter Event="LostFocus" Handler="OnPixelBoxLostFocus" />
             <EventSetter Event="PreviewKeyDown" Handler="OnPixelBoxKeyDown" />
         </Style>
+        <!-- Not focusable, so the number being changed keeps the keyboard. Up and Down do the same from there. -->
+        <Style x:Key="StepButton" TargetType="RepeatButton">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Margin" Value="4,0,0,6" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Delay" Value="400" />
+            <Setter Property="Interval" Value="50" />
+            <Setter Property="ToolTip" Value="Hold Shift for steps of 10" />
+        </Style>
         <Style x:Key="PixelLabel" TargetType="Label">
             <Setter Property="Padding" Value="0,4,8,4" />
             <Setter Property="Margin" Value="0,0,0,6" />
@@ -22,12 +31,14 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <DockPanel DockPanel.Dock="Right" Width="190" Margin="14,0,0,0">
+        <DockPanel DockPanel.Dock="Right" Width="220" Margin="14,0,0,0">
             <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
                 <Grid x:Name="PixelPanel">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
@@ -39,15 +50,31 @@
                     <Label Content="_Width" Target="{Binding ElementName=WidthBox}" Style="{StaticResource PixelLabel}" />
                     <TextBox x:Name="WidthBox" Grid.Column="1" Style="{StaticResource PixelBox}" />
                     <TextBlock Grid.Column="2" Text="px" Margin="6,4,0,0" />
+                    <RepeatButton x:Name="WidthMinus" Grid.Column="3" Content="−" Tag="{Binding ElementName=WidthBox}"
+                                  AutomationProperties.Name="Decrease width" Click="OnMinusClick" Style="{StaticResource StepButton}" />
+                    <RepeatButton x:Name="WidthPlus" Grid.Column="4" Content="+" Tag="{Binding ElementName=WidthBox}"
+                                  AutomationProperties.Name="Increase width" Click="OnPlusClick" Style="{StaticResource StepButton}" />
                     <Label Grid.Row="1" Content="_Height" Target="{Binding ElementName=HeightBox}" Style="{StaticResource PixelLabel}" />
                     <TextBox x:Name="HeightBox" Grid.Row="1" Grid.Column="1" Style="{StaticResource PixelBox}" />
                     <TextBlock Grid.Row="1" Grid.Column="2" Text="px" Margin="6,4,0,0" />
+                    <RepeatButton x:Name="HeightMinus" Grid.Row="1" Grid.Column="3" Content="−" Tag="{Binding ElementName=HeightBox}"
+                                  AutomationProperties.Name="Decrease height" Click="OnMinusClick" Style="{StaticResource StepButton}" />
+                    <RepeatButton x:Name="HeightPlus" Grid.Row="1" Grid.Column="4" Content="+" Tag="{Binding ElementName=HeightBox}"
+                                  AutomationProperties.Name="Increase height" Click="OnPlusClick" Style="{StaticResource StepButton}" />
                     <Label Grid.Row="2" Content="_Left" Target="{Binding ElementName=LeftBox}" Style="{StaticResource PixelLabel}" />
                     <TextBox x:Name="LeftBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource PixelBox}" />
                     <TextBlock Grid.Row="2" Grid.Column="2" Text="px" Margin="6,4,0,0" />
+                    <RepeatButton x:Name="LeftMinus" Grid.Row="2" Grid.Column="3" Content="−" Tag="{Binding ElementName=LeftBox}"
+                                  AutomationProperties.Name="Decrease left" Click="OnMinusClick" Style="{StaticResource StepButton}" />
+                    <RepeatButton x:Name="LeftPlus" Grid.Row="2" Grid.Column="4" Content="+" Tag="{Binding ElementName=LeftBox}"
+                                  AutomationProperties.Name="Increase left" Click="OnPlusClick" Style="{StaticResource StepButton}" />
                     <Label Grid.Row="3" Content="_Top" Target="{Binding ElementName=TopBox}" Style="{StaticResource PixelLabel}" />
                     <TextBox x:Name="TopBox" Grid.Row="3" Grid.Column="1" Style="{StaticResource PixelBox}" />
                     <TextBlock Grid.Row="3" Grid.Column="2" Text="px" Margin="6,4,0,0" />
+                    <RepeatButton x:Name="TopMinus" Grid.Row="3" Grid.Column="3" Content="−" Tag="{Binding ElementName=TopBox}"
+                                  AutomationProperties.Name="Decrease top" Click="OnMinusClick" Style="{StaticResource StepButton}" />
+                    <RepeatButton x:Name="TopPlus" Grid.Row="3" Grid.Column="4" Content="+" Tag="{Binding ElementName=TopBox}"
+                                  AutomationProperties.Name="Increase top" Click="OnPlusClick" Style="{StaticResource StepButton}" />
                 </Grid>
                 <TextBlock x:Name="ScreenText" TextWrapping="Wrap" Margin="0,4,0,0"
                            Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />

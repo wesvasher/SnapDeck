@@ -20,8 +20,8 @@ with three equal columns. Changes are saved as you make them, and **Undo** (Ctrl
   grid and to other zones.
 - **Be precise:** hold Shift while dragging. Nothing sticks, and one pixel of mouse movement is one pixel
   on your screen.
-- **Type exact sizes:** select a zone and edit its width, height, left and top in pixels. Up and Down change
-  a number by 1, or by 10 with Shift.
+- **Type exact sizes:** select a zone and edit its width, height, left and top in pixels. The - and + buttons
+  and the Up and Down keys change a number by 1, or by 10 with Shift.
 - **Add and remove:** drag across an empty area or choose **Add zone**. Press Delete to remove the selected one.
 
 Pick a layout in the **Layout** box or from the tray menu, and its zones are used straight away. Edits are saved to
