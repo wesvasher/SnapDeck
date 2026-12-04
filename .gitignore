@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+
+# Editor and user files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Logs and secrets
+*.log
+.env
