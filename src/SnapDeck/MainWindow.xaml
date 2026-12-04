@@ -1,7 +1,7 @@
 <Window x:Class="SnapDeck.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="SnapDeck" Width="900" Height="640" MinWidth="680" MinHeight="460"
+        Title="SnapDeck" Width="900" Height="720" MinWidth="680" MinHeight="560"
         WindowStartupLocation="CenterScreen" FontSize="13"
         FocusManager.FocusedElement="{Binding ElementName=SearchBox}">
     <Window.Resources>
@@ -37,6 +37,14 @@
                         <TextBox x:Name="LayoutNameBox" Padding="5" MaxLength="60"
                                  TextChanged="OnLayoutNameChanged" KeyDown="OnLayoutNameKeyDown" />
                     </DockPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox x:Name="ZonePanel" DockPanel.Dock="Top" Header="Drag zones" Padding="8" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock TextWrapping="Wrap" Text="Hold Shift while dragging a window, then drop it on a zone." />
+                    <Button x:Name="EditZonesButton" Content="Edit _zones..." HorizontalAlignment="Left"
+                            Margin="0,8,0,0" Click="OnEditZonesClick" />
                 </StackPanel>
             </GroupBox>
 

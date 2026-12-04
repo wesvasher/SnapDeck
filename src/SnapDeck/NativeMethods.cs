@@ -60,6 +60,57 @@ internal static class NativeMethods
         public string DeviceName;
     }
 
+    public const int WM_NCHITTEST = 0x0084;
+    public const int HTLEFT = 10;
+    public const int HTBOTTOMRIGHT = 17;
+    public const uint SMTO_ABORTIFHUNG = 0x0002;
+
+    public const int WS_EX_TRANSPARENT = 0x00000020;
+    public const int WS_EX_NOACTIVATE = 0x08000000;
+
+    public const int VK_SHIFT = 0x10;
+    public const int VK_ESCAPE = 0x1B;
+
+    public const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A;
+    public const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B;
+    public const uint WINEVENT_OUTOFCONTEXT = 0x0000;
+    public const uint WINEVENT_SKIPOWNPROCESS = 0x0002;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT
+    {
+        public int X, Y;
+    }
+
+    public delegate void WinEventProc(
+        nint hook, uint eventType, nint hwnd, int objectId, int childId, uint threadId, uint time);
+
+    [DllImport("user32.dll")]
+    public static extern nint SetWinEventHook(uint eventMin, uint eventMax, nint module, WinEventProc callback,
+        uint processId, uint threadId, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWinEvent(nint hook);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindow(nint hwnd);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetCursorPos(out POINT point);
+
+    [DllImport("user32.dll")]
+    public static extern short GetAsyncKeyState(int virtualKey);
+
+    [DllImport("user32.dll")]
+    public static extern nint MonitorFromPoint(POINT point, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    public static extern nint SendMessageTimeout(
+        nint hwnd, int message, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    public static extern int SetWindowLong(nint hwnd, int index, int value);
+
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
     public delegate bool MonitorEnumProc(nint monitor, nint hdc, nint rect, nint lParam);
 

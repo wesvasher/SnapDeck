@@ -6,6 +6,7 @@ A native window manager for Windows 10, built with C# and WPF.
 
 - **Window list and search:** see open windows, then switch to, minimize or close them.
 - **Saved layouts:** save where your windows are under a name, then put them back later.
+- **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn.
 - **Hotkey snapping:** move the active window from any app while SnapDeck is open.
 
 | Shortcut | Action |
@@ -25,9 +26,16 @@ If an app has several windows, SnapDeck matches them by title where it can.
 Layouts are stored only on your PC, in `%LOCALAPPDATA%\SnapDeck\layouts.json`. The file includes
 window titles, which can contain document or web page names.
 
+### How drag zones work
+
+SnapDeck starts with three equal columns. Choose **Edit zones** to draw your own or pick a preset.
+Zones can overlap, and the smallest one under the mouse is used. Let go of Shift or press Esc while
+dragging to cancel. Every monitor uses the same zones, scaled to fit.
+
+Zones are stored in `%LOCALAPPDATA%\SnapDeck\zones.json`.
+
 ## Planned
 
-- Custom drag zones: define screen zones and drop windows into them
 - Run in the system tray, with configurable shortcuts
 
 ## Build and run

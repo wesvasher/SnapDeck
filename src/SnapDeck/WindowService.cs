@@ -97,14 +97,16 @@ public static class WindowService
         return hwnd != 0 && IsUserWindow(hwnd) ? hwnd : 0;
     }
 
-    public static bool Snap(nint hwnd, Zone zone)
+    public static bool Snap(nint hwnd, Zone zone) =>
+        Snap(hwnd, zone, MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+
+    public static bool Snap(nint hwnd, Zone zone, nint monitor)
     {
         if (IsHungAppWindow(hwnd))
             return false;
 
-        var area = GetWorkArea(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
         RestoreIfNeeded(hwnd);
-        return MoveTo(hwnd, zone.ToPixels(area));
+        return MoveTo(hwnd, zone.ToPixels(GetWorkArea(monitor)));
     }
 
     public static bool ToggleMaximize(nint hwnd) =>
@@ -196,7 +198,7 @@ public static class WindowService
         return bounds;
     }
 
-    private static RECT GetWorkArea(nint monitor) => GetMonitor(monitor).Work;
+    internal static RECT GetWorkArea(nint monitor) => GetMonitor(monitor).Work;
 
     private static MONITORINFO GetMonitor(nint monitor)
     {
@@ -205,7 +207,7 @@ public static class WindowService
         return info;
     }
 
-    private static List<nint> GetMonitors()
+    internal static List<nint> GetMonitors()
     {
         var monitors = new List<nint>();
         EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
@@ -223,7 +225,7 @@ public static class WindowService
         return match != 0 ? match : monitors.First(m => (GetMonitor(m).Flags & MONITORINFOF_PRIMARY) != 0);
     }
 
-    private static bool IsUserWindow(nint hwnd)
+    internal static bool IsUserWindow(nint hwnd)
     {
         if (!IsWindowVisible(hwnd) || GetTitle(hwnd).Length == 0)
             return false;

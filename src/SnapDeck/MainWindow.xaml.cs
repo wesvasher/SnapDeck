@@ -12,6 +12,8 @@ public partial class MainWindow : Window
     private List<WindowInfo> _shown = [];
     private readonly LayoutStore _layoutStore = new(LayoutStore.DefaultPath);
     private List<Layout> _layouts = [];
+    private readonly ZoneStore _zoneStore = new(ZoneStore.DefaultPath);
+    private DragZoneService? _dragZones;
 
     public MainWindow()
     {
@@ -39,11 +41,13 @@ public partial class MainWindow : Window
             : "Already used by another app: " + string.Join(", ", _hotkeys.Unavailable.Select(h => h.Shortcut));
 
         LoadLayouts();
+        StartDragZones();
     }
 
     protected override void OnClosed(EventArgs e)
     {
         _hotkeys?.Dispose();
+        _dragZones?.Dispose();
         base.OnClosed(e);
     }
 
@@ -132,7 +136,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            ShowLayouts(_layoutStore.Load(out var setAsidePath), null);
+            ShowLayouts(_layoutStore.Load(out var setAsidePath) ?? [], null);
             if (setAsidePath is not null)
                 StatusText.Text = $"Your saved layouts couldn't be read. The file was kept as {setAsidePath}.";
         }
@@ -142,6 +146,65 @@ public partial class MainWindow : Window
             LayoutPanel.IsEnabled = false;
             StatusText.Text = $"Layouts are off because the saved file couldn't be opened: {e.Message}";
         }
+    }
+
+    private void StartDragZones()
+    {
+        _dragZones = new DragZoneService { Zones = ZoneEditorWindow.DefaultZones };
+        _dragZones.SnapFailed += () =>
+            StatusText.Text = "Couldn't move that window to the zone. It may be running as administrator or not responding.";
+
+        // Add to the status instead of replacing it, so a problem with layouts stays visible.
+        if (!_dragZones.IsAvailable)
+        {
+            ZonePanel.IsEnabled = false;
+            StatusText.Text += " Drag zones are off because Windows didn't allow them to start.";
+            return;
+        }
+
+        try
+        {
+            if (_zoneStore.Load(out var setAsidePath) is { } zones)
+                _dragZones.Zones = zones;
+            if (setAsidePath is not null)
+                StatusText.Text += $" Your zones couldn't be read, so the defaults are in use. The file was kept as {setAsidePath}.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Saving now could overwrite zones we weren't able to read.
+            ZonePanel.IsEnabled = false;
+            StatusText.Text += $" The default zones are in use because the saved file couldn't be opened: {e.Message}";
+        }
+    }
+
+    private void OnEditZonesClick(object sender, RoutedEventArgs e)
+    {
+        if (_dragZones is null)
+            return;
+
+        var area = WindowService.GetWorkArea(NativeMethods.MonitorFromWindow(
+            new WindowInteropHelper(this).Handle, NativeMethods.MONITOR_DEFAULTTONEAREST));
+        var editor = new ZoneEditorWindow(_dragZones.Zones, area.Width / (double)area.Height) { Owner = this };
+        if (editor.ShowDialog() != true)
+            return;
+
+        try
+        {
+            _zoneStore.Save(editor.Zones);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            StatusText.Text = $"Couldn't save your zones: {ex.Message}";
+            return;
+        }
+
+        _dragZones.Zones = editor.Zones;
+        StatusText.Text = editor.Zones.Count switch
+        {
+            0 => "Saved with no zones, so dragging with Shift does nothing.",
+            1 => "Saved 1 zone.",
+            var count => $"Saved {count} zones.",
+        };
     }
 
     private void ShowLayouts(IEnumerable<Layout> layouts, string? selectName)
