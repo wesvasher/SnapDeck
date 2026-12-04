@@ -5,7 +5,8 @@ using System.Text.Json.Serialization;
 namespace SnapDeck;
 
 /// <summary>Keeps a list in a JSON file on this PC.</summary>
-public abstract class JsonListStore<T>(string path) where T : class
+/// <param name="oldFileName">What earlier versions called the file. It is renamed the first time it is read.</param>
+public abstract class JsonListStore<T>(string path, string? oldFileName = null) where T : class
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -28,6 +29,12 @@ public abstract class JsonListStore<T>(string path) where T : class
     public List<T>? Load(out string? setAsidePath)
     {
         setAsidePath = null;
+        if (!File.Exists(path) && oldFileName is not null)
+        {
+            var oldPath = Path.Combine(Path.GetDirectoryName(path)!, oldFileName);
+            if (File.Exists(oldPath))
+                File.Move(oldPath, path);
+        }
         if (!File.Exists(path))
             return null;
 
@@ -57,14 +64,14 @@ public abstract class JsonListStore<T>(string path) where T : class
     }
 }
 
-public sealed class LayoutStore(string path) : JsonListStore<Layout>(path)
+public sealed class WorkspaceStore(string path) : JsonListStore<Workspace>(path, "layouts.json")
 {
-    public static string DefaultPath { get; } = InDataFolder("layouts.json");
+    public static string DefaultPath { get; } = InDataFolder("workspaces.json");
 
-    protected override bool IsValid(Layout layout) => layout.Windows.All(w => w is not null);
+    protected override bool IsValid(Workspace workspace) => workspace.Windows.All(w => w is not null);
 }
 
-/// <summary>The single set of zones that SnapDeck saved before it had designs.</summary>
+/// <summary>The single set of zones that SnapDeck saved before it had layouts.</summary>
 public sealed class ZoneStore(string path) : JsonListStore<Zone>(path)
 {
     public static string DefaultPath { get; } = InDataFolder("zones.json");
@@ -72,10 +79,10 @@ public sealed class ZoneStore(string path) : JsonListStore<Zone>(path)
     protected override bool IsValid(Zone zone) => Zone.IsUsable(zone);
 }
 
-public sealed class ZoneDesignStore(string path) : JsonListStore<ZoneDesign>(path)
+public sealed class ZoneLayoutStore(string path) : JsonListStore<ZoneLayout>(path, "zone-designs.json")
 {
-    public static string DefaultPath { get; } = InDataFolder("zone-designs.json");
+    public static string DefaultPath { get; } = InDataFolder("zone-layouts.json");
 
-    protected override bool IsValid(ZoneDesign design) =>
-        !string.IsNullOrWhiteSpace(design.Name) && design.Zones.All(Zone.IsUsable);
+    protected override bool IsValid(ZoneLayout layout) =>
+        !string.IsNullOrWhiteSpace(layout.Name) && layout.Zones.All(Zone.IsUsable);
 }

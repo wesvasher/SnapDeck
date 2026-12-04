@@ -5,28 +5,16 @@ A native window manager for Windows 10, built with C# and WPF.
 ## What works now
 
 - **Window list and search:** see open windows, then switch to, minimize or close them.
-- **Saved layouts:** save where your windows are under a name, then put them back later.
-- **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn. Save as many
-  zone designs as you like.
-- **Layout switcher:** press Ctrl+Alt+L in any app to see your layouts and pick one.
+- **Layouts:** divide your screen into zones. Hold Shift while dragging a window, then drop it on a zone to fill it.
+  Save as many layouts as you like.
+- **Workspaces:** save which windows are open and where they are, then put them back later.
+- **Workspace switcher:** press Ctrl+Alt+L in any app to see your workspaces and pick one.
 - **System tray:** SnapDeck runs by the clock, with no taskbar button, and starts with Windows.
 
 ### How layouts work
 
-Press **Ctrl+Alt+L** in any app to see every layout as a small picture. Press its number, use the arrow keys
-and Enter, or click it. Esc, or the shortcut again, closes it. Save new layouts on the **Layouts** tab.
-
-A layout remembers each window's size, position, monitor and stacking order, and whether it was
-maximized or minimized. Restoring moves windows that are already open; it doesn't start apps.
-If an app has several windows, SnapDeck matches them by title where it can.
-
-Layouts are stored only on your PC, in `%LOCALAPPDATA%\SnapDeck\layouts.json`. The file includes
-window titles, which can contain document or web page names.
-
-### How drag zones work
-
-SnapDeck opens on the zone editor, a small picture of your screen. It starts with three equal columns.
-Changes are saved as you make them, and **Undo** (Ctrl+Z) takes them back.
+A layout is a named set of zones. SnapDeck opens on the layout editor, a small picture of your screen, and starts
+with three equal columns. Changes are saved as you make them, and **Undo** (Ctrl+Z) takes them back.
 
 - **Resize or move:** drag a zone's edge or corner to resize it, or its middle to move it. Edges stick to a
   grid and to other zones.
@@ -36,9 +24,8 @@ Changes are saved as you make them, and **Undo** (Ctrl+Z) takes them back.
   a number by 1, or by 10 with Shift.
 - **Add and remove:** drag across an empty area or choose **Add zone**. Press Delete to remove the selected one.
 
-**Designs** are named sets of zones. Pick one in the **Design** box or from the tray menu, and its zones are used
-straight away. Edits are saved to the design you picked. **New** starts from a copy of it, so your original stays
-as it was.
+Pick a layout in the **Layout** box or from the tray menu, and its zones are used straight away. Edits are saved to
+the layout you picked. **New** starts from a copy of it, so your original stays as it was.
 
 Zones can overlap, and the smallest one under the mouse is used. To use them, hold Shift while dragging a
 window by its title bar. Let go of Shift or press Esc before dropping it to cancel.
@@ -46,13 +33,26 @@ window by its title bar. Let go of Shift or press Esc before dropping it to canc
 Sizes are shown for the monitor the SnapDeck window is on, not counting the taskbar. Every monitor uses the
 same zones, scaled to fit.
 
-Designs are stored in `%LOCALAPPDATA%\SnapDeck\zone-designs.json`. Zones saved by version 0.1.0 become a design
-called "My zones".
+Layouts are stored in `%LOCALAPPDATA%\SnapDeck\zone-layouts.json`. Zones saved by version 0.1.0 become a layout
+called "My layout".
+
+### How workspaces work
+
+Press **Ctrl+Alt+L** in any app to see every workspace as a small picture. Press its number, use the arrow keys
+and Enter, or click it. Esc, or the shortcut again, closes it. Save new workspaces on the **Workspaces** tab.
+
+A workspace remembers each window's size, position, monitor and stacking order, and whether it was
+maximized or minimized. Restoring moves windows that are already open; it doesn't start apps.
+If an app has several windows, SnapDeck matches them by title where it can.
+
+Workspaces are stored only on your PC, in `%LOCALAPPDATA%\SnapDeck\workspaces.json`. The file includes
+window titles, which can contain document or web page names. Version 0.1.0 called these layouts, and they are
+carried over.
 
 ### How the tray works
 
 Closing or minimizing the window hides it, and Ctrl+Alt+L and drag zones keep working. Click the tray icon to open it
-again, or right-click it to restore a layout, switch zone design, change **Start with Windows**, or exit. Windows may put
+again, or right-click it to restore a workspace, switch layout, change **Start with Windows**, or exit. Windows may put
 the icon behind the ^ arrow by the clock.
 
 **Start with Windows** is on by default and opens SnapDeck in the tray when you sign in. Turn it off in
@@ -78,7 +78,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
 This builds SnapDeck, installs it for your user account and adds it to the Start menu. Run it again to
-update. Add `-Uninstall` to remove it; your saved layouts and zones are kept.
+update. Add `-Uninstall` to remove it; your saved layouts and workspaces are kept.
 
 ## Build and run
 

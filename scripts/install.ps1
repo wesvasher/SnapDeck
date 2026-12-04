@@ -8,7 +8,7 @@ shortcut and starts it. Doesn't need administrator rights.
 
 .PARAMETER Uninstall
 Removes the installed copy, its shortcut and its Start with Windows entry. Saved layouts and
-zones are kept.
+workspaces are kept.
 #>
 param([switch]$Uninstall)
 
@@ -74,7 +74,7 @@ if ($Uninstall) {
     if ($startup -and $startup.StartsWith("`"$program`"", [StringComparison]::OrdinalIgnoreCase)) {
         Remove-ItemProperty $runKey -Name SnapDeck
     }
-    Write-Host 'SnapDeck was uninstalled. Your saved layouts and zones were kept.'
+    Write-Host 'SnapDeck was uninstalled. Your saved layouts and workspaces were kept.'
     return
 }
 

@@ -19,7 +19,7 @@ public partial class App : Application
     private RegisteredWaitHandle? _exitSignalWait;
     private TrayIcon? _tray;
     private MainWindow? _window;
-    private LayoutHud? _hud;
+    private WorkspaceHud? _hud;
     private bool _explainedTray;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -47,10 +47,10 @@ public partial class App : Application
         _window.AutoStartChangeRequested += SetAutoStart;
         _window.ShowAutoStart(_autoStart.IsOn);
 
-        _tray = new TrayIcon(() => _window.Layouts, () => _window.CanChangeDesigns ? _window.Designs : [], () => _autoStart.IsOn);
+        _tray = new TrayIcon(() => _window.Workspaces, () => _window.CanChangeLayouts ? _window.Layouts : [], () => _autoStart.IsOn);
         _tray.OpenRequested += OpenWindow;
-        _tray.RestoreRequested += layout => Restore(layout);
-        _tray.DesignRequested += _window.SelectDesign;
+        _tray.RestoreRequested += workspace => Restore(workspace);
+        _tray.LayoutRequested += _window.SelectLayout;
         _tray.AutoStartChangeRequested += SetAutoStart;
         _tray.ExitRequested += Quit;
 
@@ -103,7 +103,7 @@ public partial class App : Application
         if (_window is null)
             return;
         if (!_window.IsVisible)
-            _window.ShowZones();
+            _window.ShowLayoutsTab();
         _window.Show();
         WindowService.Focus(new WindowInteropHelper(_window).Handle);
     }
@@ -113,10 +113,10 @@ public partial class App : Application
         if (_explainedTray)
             return;
         _explainedTray = true;
-        _tray?.Notify($"SnapDeck is still running, so drag zones and {LayoutHotkey.Label} keep working. To quit, right-click its icon here.");
+        _tray?.Notify($"SnapDeck is still running, so drag zones and {WorkspaceHotkey.Label} keep working. To quit, right-click its icon here.");
     }
 
-    /// <summary>Shows the layouts on the monitor the mouse is on, or puts them away if they are already showing.</summary>
+    /// <summary>Shows the workspaces on the monitor the mouse is on, or puts them away if they are already showing.</summary>
     private void ToggleHud()
     {
         if (_window is null)
@@ -127,30 +127,30 @@ public partial class App : Application
             return;
         }
 
-        _hud = new LayoutHud(_window.Layouts);
+        _hud = new WorkspaceHud(_window.Workspaces);
         _hud.Closed += (_, _) => _hud = null;
-        _hud.Chosen += layout =>
+        _hud.Chosen += workspace =>
         {
-            var front = Restore(layout);
+            var front = Restore(workspace);
             if (front != 0)
                 WindowService.Focus(front);
         };
         _hud.OpenRequested += () =>
         {
             OpenWindow();
-            _window.ShowLayoutsTab();
+            _window.ShowWorkspacesTab();
         };
 
         NativeMethods.GetCursorPos(out var cursor);
         _hud.ShowOnMonitor(NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST));
     }
 
-    /// <summary>Restores a layout, reports any problem, and returns the window left in front.</summary>
-    private nint Restore(Layout layout)
+    /// <summary>Restores a workspace, reports any problem, and returns the window left in front.</summary>
+    private nint Restore(Workspace workspace)
     {
         if (_window is null)
             return 0;
-        var result = _window.RestoreLayout(layout, out var status);
+        var result = _window.RestoreWorkspace(workspace, out var status);
         if (!result.IsComplete && !_window.IsActive)
             _tray?.Notify(status);
         return result.Front;

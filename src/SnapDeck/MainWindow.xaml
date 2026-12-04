@@ -20,16 +20,16 @@
         </DockPanel>
 
         <TabControl>
-            <TabItem x:Name="ZonesTab" Header="Zones" Padding="14,5">
-                <DockPanel x:Name="ZonesPanel" Margin="12">
+            <TabItem x:Name="LayoutsTab" Header="Layouts" Padding="14,5">
+                <DockPanel x:Name="LayoutsPanel" Margin="12">
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <Label Content="_Design" Target="{Binding ElementName=DesignBox}" Padding="0,5,8,5" />
+                        <Label Content="La_yout" Target="{Binding ElementName=LayoutBox}" Padding="0,5,8,5" />
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button x:Name="NewDesignButton" Content="_New..." Margin="8,0,8,0" Click="OnNewDesignClick" />
-                            <Button x:Name="RenameDesignButton" Content="Rena_me..." Click="OnRenameDesignClick" />
-                            <Button x:Name="DeleteDesignButton" Content="D_elete..." Margin="0" Click="OnDeleteDesignClick" />
+                            <Button x:Name="NewLayoutButton" Content="_New..." Margin="8,0,8,0" Click="OnNewLayoutClick" />
+                            <Button x:Name="RenameLayoutButton" Content="Rena_me..." Click="OnRenameLayoutClick" />
+                            <Button x:Name="DeleteLayoutButton" Content="D_elete..." Margin="0" Click="OnDeleteLayoutClick" />
                         </StackPanel>
-                        <ComboBox x:Name="DesignBox" Padding="8,5" SelectionChanged="OnDesignSelected" />
+                        <ComboBox x:Name="LayoutBox" Padding="8,5" SelectionChanged="OnLayoutSelected" />
                     </DockPanel>
                     <local:ZoneEditor x:Name="ZonesEditor" />
                 </DockPanel>
@@ -66,27 +66,27 @@
                 </DockPanel>
             </TabItem>
 
-            <TabItem x:Name="LayoutsTab" Header="Layouts" Padding="14,5">
-                <StackPanel x:Name="LayoutPanel" Margin="12" Width="360" HorizontalAlignment="Left">
+            <TabItem x:Name="WorkspacesTab" Header="Workspaces" Padding="14,5">
+                <StackPanel x:Name="WorkspacePanel" Margin="12" Width="360" HorizontalAlignment="Left">
                     <TextBlock x:Name="HotkeyText" TextWrapping="Wrap" Margin="0,0,0,10" />
-                    <ListBox x:Name="LayoutList" Height="260" DisplayMemberPath="Name"
-                             AutomationProperties.Name="Saved layouts" SelectionChanged="OnLayoutSelectionChanged">
+                    <ListBox x:Name="WorkspaceList" Height="260" DisplayMemberPath="Name"
+                             AutomationProperties.Name="Saved workspaces" SelectionChanged="OnWorkspaceSelectionChanged">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
-                                <EventSetter Event="MouseDoubleClick" Handler="OnLayoutDoubleClick" />
+                                <EventSetter Event="MouseDoubleClick" Handler="OnWorkspaceDoubleClick" />
                             </Style>
                         </ListBox.ItemContainerStyle>
                     </ListBox>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button x:Name="RestoreLayoutButton" Content="R_estore" Click="OnRestoreLayoutClick" />
-                        <Button x:Name="DeleteLayoutButton" Content="_Delete" Click="OnDeleteLayoutClick" />
+                        <Button x:Name="RestoreWorkspaceButton" Content="R_estore" Click="OnRestoreWorkspaceClick" />
+                        <Button x:Name="DeleteWorkspaceButton" Content="_Delete" Click="OnDeleteWorkspaceClick" />
                     </StackPanel>
-                    <Label Content="Save current windows _as" Target="{Binding ElementName=LayoutNameBox}" Padding="0,12,0,4" />
+                    <Label Content="Save current windows _as" Target="{Binding ElementName=WorkspaceNameBox}" Padding="0,12,0,4" />
                     <DockPanel>
-                        <Button x:Name="SaveLayoutButton" DockPanel.Dock="Right" Content="Sa_ve" Margin="8,0,0,0"
-                                Click="OnSaveLayoutClick" />
-                        <TextBox x:Name="LayoutNameBox" Padding="5" MaxLength="60"
-                                 TextChanged="OnLayoutNameChanged" KeyDown="OnLayoutNameKeyDown" />
+                        <Button x:Name="SaveWorkspaceButton" DockPanel.Dock="Right" Content="Sa_ve" Margin="8,0,0,0"
+                                Click="OnSaveWorkspaceClick" />
+                        <TextBox x:Name="WorkspaceNameBox" Padding="5" MaxLength="60"
+                                 TextChanged="OnWorkspaceNameChanged" KeyDown="OnWorkspaceNameKeyDown" />
                     </DockPanel>
                 </StackPanel>
             </TabItem>

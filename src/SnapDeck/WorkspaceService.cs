@@ -4,7 +4,7 @@ public sealed record SavedWindow(
     string ProcessName, string ClassName, string Title, long Handle, WindowPosition Position);
 
 /// <summary>A named window arrangement. The frontmost window comes first.</summary>
-public sealed record Layout(string Name, List<SavedWindow> Windows);
+public sealed record Workspace(string Name, List<SavedWindow> Windows);
 
 /// <param name="Front">The restored window that ended up in front, or 0 if none is showing.</param>
 public sealed record RestoreResult(int Restored, List<SavedWindow> NotOpen, List<SavedWindow> Failed, nint Front)
@@ -13,26 +13,26 @@ public sealed record RestoreResult(int Restored, List<SavedWindow> NotOpen, List
 }
 
 /// <summary>Captures window arrangements and puts them back.</summary>
-public static class LayoutService
+public static class WorkspaceService
 {
     // Every Store app's window belongs to this one process, so it doesn't say which app it is.
     private const string StoreAppHost = "ApplicationFrameHost";
 
-    public static Layout Capture(string name) => new(name, WindowService.GetOpenWindowsTopFirst()
+    public static Workspace Capture(string name) => new(name, WindowService.GetOpenWindowsTopFirst()
         .Select(w => new SavedWindow(w.ProcessName, w.ClassName, w.Title, w.Handle, WindowService.GetPosition(w.Handle)))
         .ToList());
 
     /// <summary>Moves windows that are open now. It doesn't start apps, and leaves other windows alone.</summary>
-    public static RestoreResult Restore(Layout layout)
+    public static RestoreResult Restore(Workspace workspace)
     {
-        var matches = Match(layout.Windows, WindowService.GetOpenWindowsTopFirst());
+        var matches = Match(workspace.Windows, WindowService.GetOpenWindowsTopFirst());
         var restored = 0;
         var notOpen = new List<SavedWindow>();
         var failed = new List<SavedWindow>();
         nint front = 0;
 
         // Each window is placed in front of the last, so work from back to front.
-        foreach (var saved in Enumerable.Reverse(layout.Windows))
+        foreach (var saved in Enumerable.Reverse(workspace.Windows))
         {
             if (!matches.TryGetValue(saved, out var window))
                 notOpen.Add(saved);

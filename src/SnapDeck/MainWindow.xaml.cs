@@ -9,20 +9,20 @@ namespace SnapDeck;
 
 public partial class MainWindow : Window
 {
-    private LayoutHotkey? _hotkey;
+    private WorkspaceHotkey? _hotkey;
     private List<WindowInfo> _shown = [];
-    private readonly LayoutStore _layoutStore = new(LayoutStore.DefaultPath);
-    private List<Layout> _layouts = [];
-    private readonly ZoneDesigns _designs = new(new(ZoneDesignStore.DefaultPath), new(ZoneStore.DefaultPath));
+    private readonly WorkspaceStore _workspaceStore = new(WorkspaceStore.DefaultPath);
+    private List<Workspace> _workspaces = [];
+    private readonly ZoneLayouts _layouts = new(new(ZoneLayoutStore.DefaultPath), new(ZoneStore.DefaultPath));
     private DragZoneService? _dragZones;
     private bool _isShowingAutoStart;
-    private bool _isShowingDesigns;
+    private bool _isShowingLayouts;
 
     public MainWindow()
     {
         InitializeComponent();
-        UpdateLayoutButtons();
-        HotkeyText.Text = $"Press {LayoutHotkey.Label} in any app to see your layouts and switch between them.";
+        UpdateWorkspaceButtons();
+        HotkeyText.Text = $"Press {WorkspaceHotkey.Label} in any app to see your workspaces and switch between them.";
         Activated += (_, _) =>
         {
             RefreshWindows();
@@ -37,15 +37,15 @@ public partial class MainWindow : Window
 
     public event Action? HiddenToTray;
 
-    /// <summary>Raised when the layout shortcut is pressed in any app.</summary>
+    /// <summary>Raised when the workspace shortcut is pressed in any app.</summary>
     public event Action? HudRequested;
 
-    public IReadOnlyList<Layout> Layouts => _layouts;
+    public IReadOnlyList<Workspace> Workspaces => _workspaces;
 
-    public IReadOnlyList<ZoneDesign> Designs => _designs.All;
+    public IReadOnlyList<ZoneLayout> Layouts => _layouts.All;
 
-    /// <summary>False if the saved designs can't be changed safely.</summary>
-    public bool CanChangeDesigns => ZonesPanel.IsEnabled;
+    /// <summary>False if the saved layouts can't be changed safely.</summary>
+    public bool CanChangeLayouts => LayoutsPanel.IsEnabled;
 
     private WindowInfo? Selected => WindowList.SelectedItem as WindowInfo;
 
@@ -53,16 +53,16 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
 
-        _hotkey = new LayoutHotkey(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!);
+        _hotkey = new WorkspaceHotkey(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!);
         _hotkey.Pressed += () => HudRequested?.Invoke();
 
         StatusText.Text = _hotkey.IsAvailable
-            ? $"Drag zones and {LayoutHotkey.Label} keep working when you close this window. To quit, use the icon by the clock."
-            : $"{LayoutHotkey.Label} is already used by another app, so it won't show your layouts.";
+            ? $"Drag zones and {WorkspaceHotkey.Label} keep working when you close this window. To quit, use the icon by the clock."
+            : $"{WorkspaceHotkey.Label} is already used by another app, so it won't show your workspaces.";
 
-        LoadLayouts();
+        LoadWorkspaces();
         StartDragZones();
-        ShowDesigns();
+        ShowLayouts();
         UpdateEditorScreen();
     }
 
@@ -197,56 +197,56 @@ public partial class MainWindow : Window
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshWindows();
 
-    private Layout? SelectedLayout => LayoutList.SelectedItem as Layout;
+    private Workspace? SelectedWorkspace => WorkspaceList.SelectedItem as Workspace;
 
-    private void LoadLayouts()
+    private void LoadWorkspaces()
     {
         try
         {
-            ShowLayouts(_layoutStore.Load(out var setAsidePath) ?? [], null);
+            ShowWorkspaces(_workspaceStore.Load(out var setAsidePath) ?? [], null);
             if (setAsidePath is not null)
-                StatusText.Text = $"Your saved layouts couldn't be read. The file was kept as {setAsidePath}.";
+                StatusText.Text = $"Your saved workspaces couldn't be read. The file was kept as {setAsidePath}.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Saving now could overwrite layouts we weren't able to read.
-            LayoutPanel.IsEnabled = false;
-            StatusText.Text = $"Layouts are off because the saved file couldn't be opened: {e.Message}";
+            // Saving now could overwrite workspaces we weren't able to read.
+            WorkspacePanel.IsEnabled = false;
+            StatusText.Text = $"Workspaces are off because the saved file couldn't be opened: {e.Message}";
         }
     }
 
     private void StartDragZones()
     {
-        _dragZones = new DragZoneService { Zones = _designs.Current.Zones };
+        _dragZones = new DragZoneService { Zones = _layouts.Current.Zones };
         _dragZones.SnapFailed += () =>
             StatusText.Text = "Couldn't move that window to the zone. It may be running as administrator or not responding.";
 
-        // Add to the status instead of replacing it, so a problem with layouts stays visible.
+        // Add to the status instead of replacing it, so a problem with workspaces stays visible.
         if (!_dragZones.IsAvailable)
         {
-            ZonesPanel.IsEnabled = false;
+            LayoutsPanel.IsEnabled = false;
             StatusText.Text += " Drag zones are off because Windows didn't allow them to start.";
             return;
         }
 
         try
         {
-            _designs.Load(out var setAsidePath);
+            _layouts.Load(out var setAsidePath);
             if (setAsidePath is not null)
                 StatusText.Text += $" Your zones couldn't be read, so the defaults are in use. The file was kept as {setAsidePath}.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Saving now could overwrite zones we weren't able to read.
-            ZonesPanel.IsEnabled = false;
+            LayoutsPanel.IsEnabled = false;
             StatusText.Text += $" The default zones are in use because the saved file couldn't be opened: {e.Message}";
         }
     }
 
-    /// <summary>Goes back to the zone editor, which is what SnapDeck opens with.</summary>
-    public void ShowZones() => ZonesTab.IsSelected = true;
-
+    /// <summary>Goes back to the layout editor, which is what SnapDeck opens with.</summary>
     public void ShowLayoutsTab() => LayoutsTab.IsSelected = true;
+
+    public void ShowWorkspacesTab() => WorkspacesTab.IsSelected = true;
 
     /// <summary>The editor shows pixel sizes for the monitor this window is on.</summary>
     private void UpdateEditorScreen()
@@ -263,9 +263,9 @@ public partial class MainWindow : Window
             return;
 
         _dragZones.Zones = zones;
-        if (!TryChangeDesigns(() => _designs.SetZones(zones)))
+        if (!TryChangeLayouts(() => _layouts.SetZones(zones)))
             return;
-        StatusText.Text = $"Saved \"{_designs.Current.Name}\" with " + zones.Count switch
+        StatusText.Text = $"Saved \"{_layouts.Current.Name}\" with " + zones.Count switch
         {
             0 => "no zones, so dragging with Shift does nothing.",
             1 => "1 zone.",
@@ -273,21 +273,21 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Shows the saved designs and puts the current one to use.</summary>
-    private void ShowDesigns()
+    /// <summary>Shows the saved layouts and puts the current one to use.</summary>
+    private void ShowLayouts()
     {
-        _isShowingDesigns = true;
-        DesignBox.ItemsSource = _designs.All.Select(d => d.Name).ToList();
-        DesignBox.SelectedItem = _designs.Current.Name;
-        _isShowingDesigns = false;
+        _isShowingLayouts = true;
+        LayoutBox.ItemsSource = _layouts.All.Select(l => l.Name).ToList();
+        LayoutBox.SelectedItem = _layouts.Current.Name;
+        _isShowingLayouts = false;
 
-        DeleteDesignButton.IsEnabled = _designs.All.Count > 1;
-        ZonesEditor.Load(_designs.Current.Zones);
+        DeleteLayoutButton.IsEnabled = _layouts.All.Count > 1;
+        ZonesEditor.Load(_layouts.Current.Zones);
         if (_dragZones is not null)
-            _dragZones.Zones = _designs.Current.Zones;
+            _dragZones.Zones = _layouts.Current.Zones;
     }
 
-    private bool TryChangeDesigns(Action change)
+    private bool TryChangeLayouts(Action change)
     {
         try
         {
@@ -301,109 +301,109 @@ public partial class MainWindow : Window
         }
     }
 
-    public void SelectDesign(string name)
+    public void SelectLayout(string name)
     {
-        var saved = TryChangeDesigns(() => _designs.Select(name));
-        ShowDesigns();
+        var saved = TryChangeLayouts(() => _layouts.Select(name));
+        ShowLayouts();
         if (saved)
-            StatusText.Text = $"Now using \"{_designs.Current.Name}\".";
+            StatusText.Text = $"Now using \"{_layouts.Current.Name}\".";
     }
 
-    private void OnDesignSelected(object sender, SelectionChangedEventArgs e)
+    private void OnLayoutSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (!_isShowingDesigns && DesignBox.SelectedItem is string name)
-            SelectDesign(name);
+        if (!_isShowingLayouts && LayoutBox.SelectedItem is string name)
+            SelectLayout(name);
     }
 
-    private void OnNewDesignClick(object sender, RoutedEventArgs e)
+    private void OnNewLayoutClick(object sender, RoutedEventArgs e)
     {
-        if (NamePrompt.Ask(this, "New zone design", "", _designs.Contains) is not { } name)
+        if (NamePrompt.Ask(this, "New layout", "", _layouts.Contains) is not { } name)
             return;
-        var saved = TryChangeDesigns(() => _designs.AddCopy(name));
-        ShowDesigns();
+        var saved = TryChangeLayouts(() => _layouts.AddCopy(name));
+        ShowLayouts();
         if (saved)
             StatusText.Text = $"Created \"{name}\" as a copy. Changes you make now are saved to it.";
     }
 
-    private void OnRenameDesignClick(object sender, RoutedEventArgs e)
+    private void OnRenameLayoutClick(object sender, RoutedEventArgs e)
     {
-        var current = _designs.Current.Name;
+        var current = _layouts.Current.Name;
 
         // Its own name isn't taken, so that changing only the capitals works.
-        bool IsTaken(string name) => _designs.Contains(name) && !name.Equals(current, StringComparison.CurrentCultureIgnoreCase);
-        if (NamePrompt.Ask(this, "Rename zone design", current, IsTaken) is not { } name)
+        bool IsTaken(string name) => _layouts.Contains(name) && !name.Equals(current, StringComparison.CurrentCultureIgnoreCase);
+        if (NamePrompt.Ask(this, "Rename layout", current, IsTaken) is not { } name)
             return;
-        var saved = TryChangeDesigns(() => _designs.Rename(name));
-        ShowDesigns();
+        var saved = TryChangeLayouts(() => _layouts.Rename(name));
+        ShowLayouts();
         if (saved)
             StatusText.Text = $"Renamed to \"{name}\".";
     }
 
-    private void OnDeleteDesignClick(object sender, RoutedEventArgs e)
+    private void OnDeleteLayoutClick(object sender, RoutedEventArgs e)
     {
-        var name = _designs.Current.Name;
-        if (!Confirm($"Delete the zone design \"{name}\"?"))
+        var name = _layouts.Current.Name;
+        if (!Confirm($"Delete the layout \"{name}\"?"))
             return;
-        var saved = TryChangeDesigns(_designs.DeleteCurrent);
-        ShowDesigns();
+        var saved = TryChangeLayouts(_layouts.DeleteCurrent);
+        ShowLayouts();
         if (saved)
-            StatusText.Text = $"Deleted \"{name}\". Now using \"{_designs.Current.Name}\".";
+            StatusText.Text = $"Deleted \"{name}\". Now using \"{_layouts.Current.Name}\".";
     }
 
-    private void ShowLayouts(IEnumerable<Layout> layouts, string? selectName)
+    private void ShowWorkspaces(IEnumerable<Workspace> workspaces, string? selectName)
     {
-        _layouts = layouts.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        LayoutList.ItemsSource = _layouts;
-        LayoutList.SelectedItem = _layouts.FirstOrDefault(l => l.Name == selectName);
+        _workspaces = workspaces.OrderBy(w => w.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        WorkspaceList.ItemsSource = _workspaces;
+        WorkspaceList.SelectedItem = _workspaces.FirstOrDefault(w => w.Name == selectName);
     }
 
-    private bool TryStoreLayouts(List<Layout> layouts, string? selectName)
+    private bool TryStoreWorkspaces(List<Workspace> workspaces, string? selectName)
     {
         try
         {
-            _layoutStore.Save(layouts);
+            _workspaceStore.Save(workspaces);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            StatusText.Text = $"Couldn't save the change to your layouts: {e.Message}";
+            StatusText.Text = $"Couldn't save the change to your workspaces: {e.Message}";
             return false;
         }
-        ShowLayouts(layouts, selectName);
+        ShowWorkspaces(workspaces, selectName);
         return true;
     }
 
-    private void SaveLayout()
+    private void SaveWorkspace()
     {
-        var name = LayoutNameBox.Text.Trim();
+        var name = WorkspaceNameBox.Text.Trim();
         if (name.Length == 0)
             return;
 
-        var others = _layouts.Where(l => !l.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        if (others.Count < _layouts.Count && !Confirm($"Replace the saved layout \"{name}\"?"))
+        var others = _workspaces.Where(w => !w.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (others.Count < _workspaces.Count && !Confirm($"Replace the saved workspace \"{name}\"?"))
             return;
 
-        var layout = LayoutService.Capture(name);
-        if (TryStoreLayouts([.. others, layout], name))
+        var workspace = WorkspaceService.Capture(name);
+        if (TryStoreWorkspaces([.. others, workspace], name))
         {
-            LayoutNameBox.Clear();
-            StatusText.Text = $"Saved \"{name}\" with {CountWindows(layout.Windows.Count)}.";
+            WorkspaceNameBox.Clear();
+            StatusText.Text = $"Saved \"{name}\" with {CountWindows(workspace.Windows.Count)}.";
         }
     }
 
-    private void RestoreSelectedLayout()
+    private void RestoreSelectedWorkspace()
     {
-        if (SelectedLayout is not { } layout)
+        if (SelectedWorkspace is not { } workspace)
             return;
-        RestoreLayout(layout, out _);
+        RestoreWorkspace(workspace, out _);
         Activate(); // Restored windows come to the front; keep the result visible.
     }
 
-    /// <summary>Restores a layout and describes how it went.</summary>
-    public RestoreResult RestoreLayout(Layout layout, out string status)
+    /// <summary>Restores a workspace and describes how it went.</summary>
+    public RestoreResult RestoreWorkspace(Workspace workspace, out string status)
     {
-        var result = LayoutService.Restore(layout);
+        var result = WorkspaceService.Restore(workspace);
 
-        status = $"Restored {CountWindows(result.Restored)} from \"{layout.Name}\".";
+        status = $"Restored {CountWindows(result.Restored)} from \"{workspace.Name}\".";
         if (result.NotOpen.Count > 0)
             status += $" Not open: {ListApps(result.NotOpen)}.";
         if (result.Failed.Count > 0)
@@ -421,33 +421,33 @@ public partial class MainWindow : Window
         MessageBox.Show(this, question, "SnapDeck", MessageBoxButton.YesNo, MessageBoxImage.Question,
             MessageBoxResult.No) == MessageBoxResult.Yes;
 
-    private void UpdateLayoutButtons()
+    private void UpdateWorkspaceButtons()
     {
-        RestoreLayoutButton.IsEnabled = DeleteLayoutButton.IsEnabled = SelectedLayout is not null;
-        SaveLayoutButton.IsEnabled = !string.IsNullOrWhiteSpace(LayoutNameBox.Text);
+        RestoreWorkspaceButton.IsEnabled = DeleteWorkspaceButton.IsEnabled = SelectedWorkspace is not null;
+        SaveWorkspaceButton.IsEnabled = !string.IsNullOrWhiteSpace(WorkspaceNameBox.Text);
     }
 
-    private void OnLayoutSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateLayoutButtons();
+    private void OnWorkspaceSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateWorkspaceButtons();
 
-    private void OnLayoutNameChanged(object sender, TextChangedEventArgs e) => UpdateLayoutButtons();
+    private void OnWorkspaceNameChanged(object sender, TextChangedEventArgs e) => UpdateWorkspaceButtons();
 
-    private void OnLayoutNameKeyDown(object sender, KeyEventArgs e)
+    private void OnWorkspaceNameKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)
-            SaveLayout();
+            SaveWorkspace();
     }
 
-    private void OnSaveLayoutClick(object sender, RoutedEventArgs e) => SaveLayout();
+    private void OnSaveWorkspaceClick(object sender, RoutedEventArgs e) => SaveWorkspace();
 
-    private void OnRestoreLayoutClick(object sender, RoutedEventArgs e) => RestoreSelectedLayout();
+    private void OnRestoreWorkspaceClick(object sender, RoutedEventArgs e) => RestoreSelectedWorkspace();
 
-    private void OnLayoutDoubleClick(object sender, MouseButtonEventArgs e) => RestoreSelectedLayout();
+    private void OnWorkspaceDoubleClick(object sender, MouseButtonEventArgs e) => RestoreSelectedWorkspace();
 
-    private void OnDeleteLayoutClick(object sender, RoutedEventArgs e)
+    private void OnDeleteWorkspaceClick(object sender, RoutedEventArgs e)
     {
-        if (SelectedLayout is not { } layout || !Confirm($"Delete the saved layout \"{layout.Name}\"?"))
+        if (SelectedWorkspace is not { } workspace || !Confirm($"Delete the saved workspace \"{workspace.Name}\"?"))
             return;
-        if (TryStoreLayouts(_layouts.Where(l => l != layout).ToList(), null))
-            StatusText.Text = $"Deleted \"{layout.Name}\".";
+        if (TryStoreWorkspaces(_workspaces.Where(w => w != workspace).ToList(), null))
+            StatusText.Text = $"Deleted \"{workspace.Name}\".";
     }
 }

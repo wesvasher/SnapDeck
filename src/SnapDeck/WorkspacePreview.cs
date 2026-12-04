@@ -4,8 +4,8 @@ using System.Windows.Media;
 
 namespace SnapDeck;
 
-/// <summary>A small picture of where a layout's windows go, with one screen for each monitor it uses.</summary>
-internal static class LayoutPreview
+/// <summary>A small picture of where a workspace's windows go, with one screen for each monitor it uses.</summary>
+internal static class WorkspacePreview
 {
     private const double ScreenShape = 16 / 9.0;
     private const double Gap = 4;
@@ -16,9 +16,9 @@ internal static class LayoutPreview
     private static readonly Brush FrontFill = Frozen(0x00, 0x6C, 0xBE);
     private static readonly Brush Outline = Frozen(0x8A, 0xB4, 0xD8);
 
-    public static FrameworkElement Create(Layout layout, double width)
+    public static FrameworkElement Create(Workspace workspace, double width)
     {
-        var shown = layout.Windows.Where(w => w.Position.State != PlacementState.Minimized).ToList();
+        var shown = workspace.Windows.Where(w => w.Position.State != PlacementState.Minimized).ToList();
         var monitors = shown.GroupBy(w => w.Position.Monitor).OrderBy(g => g.Key, StringComparer.Ordinal).ToList();
         var count = Math.Max(1, monitors.Count);
         var screenWidth = (width - Gap * (count - 1)) / count;

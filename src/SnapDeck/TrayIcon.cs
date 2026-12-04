@@ -8,18 +8,18 @@ internal sealed class TrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu = new();
-    private readonly ToolStripMenuItem _layouts = new("Restore &layout");
-    private readonly ToolStripMenuItem _designs = new("&Zone design");
+    private readonly ToolStripMenuItem _workspaces = new("Restore &workspace");
+    private readonly ToolStripMenuItem _layouts = new("&Layout");
     private readonly ToolStripMenuItem _autoStart = new("&Start with Windows");
-    private readonly Func<IEnumerable<Layout>> _getLayouts;
-    private readonly Func<IEnumerable<ZoneDesign>> _getDesigns;
+    private readonly Func<IEnumerable<Workspace>> _getWorkspaces;
+    private readonly Func<IEnumerable<ZoneLayout>> _getLayouts;
     private readonly Func<bool> _isAutoStartOn;
 
-    /// <param name="getDesigns">The designs that can be chosen, or none if they can't be changed.</param>
-    public TrayIcon(Func<IEnumerable<Layout>> getLayouts, Func<IEnumerable<ZoneDesign>> getDesigns, Func<bool> isAutoStartOn)
+    /// <param name="getLayouts">The layouts that can be chosen, or none if they can't be changed.</param>
+    public TrayIcon(Func<IEnumerable<Workspace>> getWorkspaces, Func<IEnumerable<ZoneLayout>> getLayouts, Func<bool> isAutoStartOn)
     {
+        _getWorkspaces = getWorkspaces;
         _getLayouts = getLayouts;
-        _getDesigns = getDesigns;
         _isAutoStartOn = isAutoStartOn;
 
         var open = new ToolStripMenuItem("&Open SnapDeck", null, (_, _) => OpenRequested?.Invoke());
@@ -29,8 +29,8 @@ internal sealed class TrayIcon : IDisposable
 
         _menu.Items.AddRange([
             open,
+            _workspaces,
             _layouts,
-            _designs,
             new ToolStripSeparator(),
             _autoStart,
             new ToolStripSeparator(),
@@ -56,8 +56,8 @@ internal sealed class TrayIcon : IDisposable
     }
 
     public event Action? OpenRequested;
-    public event Action<Layout>? RestoreRequested;
-    public event Action<string>? DesignRequested;
+    public event Action<Workspace>? RestoreRequested;
+    public event Action<string>? LayoutRequested;
     public event Action<bool>? AutoStartChangeRequested;
     public event Action? ExitRequested;
 
@@ -75,8 +75,8 @@ internal sealed class TrayIcon : IDisposable
     {
         _autoStart.Checked = _isAutoStartOn();
 
-        Fill(_layouts, _getLayouts(), l => l.Name, l => RestoreRequested?.Invoke(l), _ => false);
-        Fill(_designs, _getDesigns(), d => d.Name, d => DesignRequested?.Invoke(d.Name), d => d.IsCurrent);
+        Fill(_workspaces, _getWorkspaces(), w => w.Name, w => RestoreRequested?.Invoke(w), _ => false);
+        Fill(_layouts, _getLayouts(), l => l.Name, l => LayoutRequested?.Invoke(l.Name), l => l.IsCurrent);
     }
 
     private static void Fill<T>(ToolStripMenuItem menu, IEnumerable<T> items, Func<T, string> getName, Action<T> choose,

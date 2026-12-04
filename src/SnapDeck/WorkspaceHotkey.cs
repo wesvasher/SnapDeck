@@ -4,8 +4,8 @@ using static SnapDeck.NativeMethods;
 
 namespace SnapDeck;
 
-/// <summary>The one system-wide shortcut, which shows the layouts over whatever app is in use.</summary>
-public sealed class LayoutHotkey : IDisposable
+/// <summary>The one system-wide shortcut, which shows the workspaces over whatever app is in use.</summary>
+public sealed class WorkspaceHotkey : IDisposable
 {
     public const string Label = "Ctrl+Alt+L";
 
@@ -13,7 +13,7 @@ public sealed class LayoutHotkey : IDisposable
 
     private readonly HwndSource _source;
 
-    public LayoutHotkey(HwndSource source)
+    public WorkspaceHotkey(HwndSource source)
     {
         _source = source;
         _source.AddHook(OnMessage);
