@@ -48,15 +48,27 @@ so turn it on again if you move the app.
 
 - Configurable shortcuts
 
+## Install
+
+Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). From the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+This builds SnapDeck, installs it for your user account and adds it to the Start menu. Run it again to
+update. Add `-Uninstall` to remove it; your saved layouts and zones are kept.
+
 ## Build and run
 
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+To try changes without installing them, exit any running copy from its tray icon, then:
 
 ```powershell
 dotnet run --project src/SnapDeck
 ```
 
-Exit SnapDeck from its tray icon before building again, because Windows locks the file while it runs.
+Only one copy runs at a time. Exit this one before building again, because Windows locks its files
+while it runs.
 
 ## Known limits
 
