@@ -24,6 +24,17 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Stop-InstalledCopy {
     $running = @(Get-Process SnapDeck -ErrorAction Ignore | Where-Object { $_.Path -eq $program })
+    if ($running.Count -eq 0) { return }
+
+    # Ask first, so it can remove its tray icon. Versions before this signal existed have to be stopped.
+    $exitSignal = $null
+    if ([Threading.EventWaitHandle]::TryOpenExisting('Local\SnapDeck.Exit', [ref]$exitSignal)) {
+        [void]$exitSignal.Set()
+        $exitSignal.Dispose()
+        $running | Wait-Process -Timeout 10 -ErrorAction Ignore
+    }
+
+    $running = @($running | Where-Object { -not $_.HasExited })
     if ($running.Count -gt 0) {
         $running | Stop-Process -Force
         $running | Wait-Process -Timeout 10 -ErrorAction Ignore

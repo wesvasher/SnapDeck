@@ -15,6 +15,8 @@ public partial class App : Application
     private Mutex? _runningMarker;
     private EventWaitHandle? _openSignal;
     private RegisteredWaitHandle? _openSignalWait;
+    private EventWaitHandle? _exitSignal;
+    private RegisteredWaitHandle? _exitSignalWait;
     private TrayIcon? _tray;
     private MainWindow? _window;
     private bool _explainedTray;
@@ -47,11 +49,7 @@ public partial class App : Application
         _tray.OpenRequested += OpenWindow;
         _tray.RestoreRequested += RestoreFromTray;
         _tray.AutoStartChangeRequested += SetAutoStart;
-        _tray.ExitRequested += () =>
-        {
-            _window.IsExiting = true;
-            Shutdown();
-        };
+        _tray.ExitRequested += Quit;
 
         // On the first run this turns it on, and after that it keeps the startup list up to date.
         if (AutoStart.IsSupported)
@@ -64,6 +62,11 @@ public partial class App : Application
 
         _openSignalWait = ThreadPool.RegisterWaitForSingleObject(
             _openSignal, (_, _) => Dispatcher.BeginInvoke(OpenWindow), null, Timeout.Infinite, executeOnlyOnce: false);
+
+        // The install script uses this. Being stopped by force would leave a dead icon in the tray.
+        _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SnapDeck.Exit");
+        _exitSignalWait = ThreadPool.RegisterWaitForSingleObject(
+            _exitSignal, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
     /// <summary>Windows is signing out or shutting down, and WPF is about to close everything.</summary>
@@ -77,10 +80,19 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _openSignalWait?.Unregister(null);
+        _exitSignalWait?.Unregister(null);
         _tray?.Dispose();
         _openSignal?.Dispose();
+        _exitSignal?.Dispose();
         _runningMarker?.Dispose();
         base.OnExit(e);
+    }
+
+    private void Quit()
+    {
+        if (_window is not null)
+            _window.IsExiting = true;
+        Shutdown();
     }
 
     private void OpenWindow()
