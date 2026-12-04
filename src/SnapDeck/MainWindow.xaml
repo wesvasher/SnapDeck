@@ -68,6 +68,8 @@
 
             <TabItem x:Name="WorkspacesTab" Header="Workspaces" Padding="14,5">
                 <StackPanel x:Name="WorkspacePanel" Margin="12" Width="360" HorizontalAlignment="Left">
+                    <TextBlock x:Name="WorkspaceHelpText" TextWrapping="Wrap" Margin="0,0,0,8"
+                               Text="A workspace remembers which app windows you have open and where they are. Restore it to put them all back. Apps need to be open already." />
                     <TextBlock x:Name="HotkeyText" TextWrapping="Wrap" Margin="0,0,0,10" />
                     <ListBox x:Name="WorkspaceList" Height="260" DisplayMemberPath="Name"
                              AutomationProperties.Name="Saved workspaces" SelectionChanged="OnWorkspaceSelectionChanged">
