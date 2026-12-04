@@ -5,13 +5,29 @@ using static SnapDeck.NativeMethods;
 
 namespace SnapDeck;
 
-public sealed record WindowInfo(nint Handle, string Title, string ProcessName);
+public sealed record WindowInfo(nint Handle, string Title, string ProcessName, string ClassName);
+
+public enum PlacementState { Normal, Maximized, Minimized }
+
+/// <summary>Where a window is. Zone is only set for normal windows.</summary>
+public sealed record WindowPosition(PlacementState State, string Monitor, Zone? Zone);
 
 /// <summary>Finds, moves and controls other apps' windows.</summary>
 public static class WindowService
 {
-    /// <summary>Open windows a person would recognise: roughly what Alt+Tab shows, without SnapDeck itself.</summary>
-    public static List<WindowInfo> GetOpenWindows()
+    /// <summary>The open windows, sorted by app and title for display.</summary>
+    public static List<WindowInfo> GetOpenWindows() =>
+        GetOpenWindowsTopFirst()
+            .OrderBy(w => w.ProcessName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(w => w.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(w => w.Handle)
+            .ToList();
+
+    /// <summary>
+    /// Open windows a person would recognise: roughly what Alt+Tab shows, without SnapDeck itself.
+    /// The frontmost window comes first.
+    /// </summary>
+    public static List<WindowInfo> GetOpenWindowsTopFirst()
     {
         var windows = new List<WindowInfo>();
         EnumWindows((hwnd, _) =>
@@ -20,16 +36,46 @@ public static class WindowService
             {
                 GetWindowThreadProcessId(hwnd, out var processId);
                 if (processId != Environment.ProcessId)
-                    windows.Add(new WindowInfo(hwnd, GetTitle(hwnd), GetProcessName(processId)));
+                    windows.Add(new WindowInfo(hwnd, GetTitle(hwnd), GetProcessName(processId), GetClass(hwnd)));
             }
             return true;
         }, 0);
+        return windows;
+    }
 
-        return windows
-            .OrderBy(w => w.ProcessName, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(w => w.Title, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(w => w.Handle)
-            .ToList();
+    public static WindowPosition GetPosition(nint hwnd)
+    {
+        var monitor = GetMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+        if (IsIconic(hwnd))
+            return new WindowPosition(PlacementState.Minimized, monitor.DeviceName, null);
+        if (IsZoomed(hwnd))
+            return new WindowPosition(PlacementState.Maximized, monitor.DeviceName, null);
+        return new WindowPosition(PlacementState.Normal, monitor.DeviceName,
+            Zone.FromPixels(GetVisibleBounds(hwnd), monitor.Work));
+    }
+
+    /// <summary>
+    /// Puts a window back where it was and in front of other windows, without giving it focus.
+    /// If its monitor is gone, the primary monitor is used.
+    /// </summary>
+    public static bool SetPosition(nint hwnd, WindowPosition position)
+    {
+        if (IsHungAppWindow(hwnd))
+            return false;
+
+        if (position.State == PlacementState.Minimized)
+        {
+            if (!IsIconic(hwnd))
+                ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
+            return IsIconic(hwnd);
+        }
+
+        var target = FindMonitor(position.Monitor);
+        var placed = position.Zone is { } zone
+            ? ShowNormal(hwnd) && MoveTo(hwnd, zone.ToPixels(GetWorkArea(target)))
+            : MaximizeOn(hwnd, target);
+
+        return placed && SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
     public static bool Focus(nint hwnd)
@@ -70,12 +116,7 @@ public static class WindowService
         if (IsHungAppWindow(hwnd))
             return false;
 
-        var monitors = new List<nint>();
-        EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
-        {
-            monitors.Add(monitor);
-            return true;
-        }, 0);
+        var monitors = GetMonitors();
         if (monitors.Count < 2)
             return false;
 
@@ -89,6 +130,35 @@ public static class WindowService
         if (moved && wasMaximized)
             ShowWindow(hwnd, SW_MAXIMIZE);
         return moved;
+    }
+
+    private static bool MaximizeOn(nint hwnd, nint monitor)
+    {
+        if (IsZoomed(hwnd) && MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) == monitor)
+            return true;
+        if (!ShowNormal(hwnd))
+            return false;
+
+        // A window maximizes on whichever monitor it is on, so move it there first.
+        var current = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (current != monitor)
+        {
+            var zone = Zone.FromPixels(GetVisibleBounds(hwnd), GetWorkArea(current));
+            if (!MoveTo(hwnd, zone.ToPixels(GetWorkArea(monitor))))
+                return false;
+        }
+
+        ShowWindow(hwnd, SW_MAXIMIZE);
+        return IsZoomed(hwnd);
+    }
+
+    /// <summary>Takes a window out of the minimized or maximized state without giving it focus.</summary>
+    private static bool ShowNormal(nint hwnd)
+    {
+        // A window minimized while maximized comes back maximized first, so it can take two steps.
+        for (var step = 0; step < 2 && (IsIconic(hwnd) || IsZoomed(hwnd)); step++)
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        return !IsIconic(hwnd) && !IsZoomed(hwnd);
     }
 
     private static bool MoveTo(nint hwnd, RECT target)
@@ -126,11 +196,31 @@ public static class WindowService
         return bounds;
     }
 
-    private static RECT GetWorkArea(nint monitor)
+    private static RECT GetWorkArea(nint monitor) => GetMonitor(monitor).Work;
+
+    private static MONITORINFO GetMonitor(nint monitor)
     {
-        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>() };
+        var info = new MONITORINFO { Size = Marshal.SizeOf<MONITORINFO>(), DeviceName = "" };
         GetMonitorInfo(monitor, ref info);
-        return info.Work;
+        return info;
+    }
+
+    private static List<nint> GetMonitors()
+    {
+        var monitors = new List<nint>();
+        EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
+        {
+            monitors.Add(monitor);
+            return true;
+        }, 0);
+        return monitors;
+    }
+
+    private static nint FindMonitor(string deviceName)
+    {
+        var monitors = GetMonitors();
+        var match = monitors.FirstOrDefault(m => GetMonitor(m).DeviceName == deviceName);
+        return match != 0 ? match : monitors.First(m => (GetMonitor(m).Flags & MONITORINFOF_PRIMARY) != 0);
     }
 
     private static bool IsUserWindow(nint hwnd)

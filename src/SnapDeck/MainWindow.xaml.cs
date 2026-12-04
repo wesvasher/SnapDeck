@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -9,10 +10,13 @@ public partial class MainWindow : Window
 {
     private HotkeyService? _hotkeys;
     private List<WindowInfo> _shown = [];
+    private readonly LayoutStore _layoutStore = new(LayoutStore.DefaultPath);
+    private List<Layout> _layouts = [];
 
     public MainWindow()
     {
         InitializeComponent();
+        UpdateLayoutButtons();
         HotkeyList.ItemsSource = HotkeyService.Hotkeys;
         Activated += (_, _) => RefreshWindows();
         RefreshWindows();
@@ -33,6 +37,8 @@ public partial class MainWindow : Window
         StatusText.Text = _hotkeys.Unavailable.Count == 0
             ? "Shortcuts work in any app while SnapDeck is open."
             : "Already used by another app: " + string.Join(", ", _hotkeys.Unavailable.Select(h => h.Shortcut));
+
+        LoadLayouts();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -119,4 +125,117 @@ public partial class MainWindow : Window
     }
 
     private void OnRefreshClick(object sender, RoutedEventArgs e) => RefreshWindows();
+
+    private Layout? SelectedLayout => LayoutList.SelectedItem as Layout;
+
+    private void LoadLayouts()
+    {
+        try
+        {
+            ShowLayouts(_layoutStore.Load(out var setAsidePath), null);
+            if (setAsidePath is not null)
+                StatusText.Text = $"Your saved layouts couldn't be read. The file was kept as {setAsidePath}.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Saving now could overwrite layouts we weren't able to read.
+            LayoutPanel.IsEnabled = false;
+            StatusText.Text = $"Layouts are off because the saved file couldn't be opened: {e.Message}";
+        }
+    }
+
+    private void ShowLayouts(IEnumerable<Layout> layouts, string? selectName)
+    {
+        _layouts = layouts.OrderBy(l => l.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        LayoutList.ItemsSource = _layouts;
+        LayoutList.SelectedItem = _layouts.FirstOrDefault(l => l.Name == selectName);
+    }
+
+    private bool TryStoreLayouts(List<Layout> layouts, string? selectName)
+    {
+        try
+        {
+            _layoutStore.Save(layouts);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            StatusText.Text = $"Couldn't save the change to your layouts: {e.Message}";
+            return false;
+        }
+        ShowLayouts(layouts, selectName);
+        return true;
+    }
+
+    private void SaveLayout()
+    {
+        var name = LayoutNameBox.Text.Trim();
+        if (name.Length == 0)
+            return;
+
+        var others = _layouts.Where(l => !l.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        if (others.Count < _layouts.Count && !Confirm($"Replace the saved layout \"{name}\"?"))
+            return;
+
+        var layout = LayoutService.Capture(name);
+        if (TryStoreLayouts([.. others, layout], name))
+        {
+            LayoutNameBox.Clear();
+            StatusText.Text = $"Saved \"{name}\" with {CountWindows(layout.Windows.Count)}.";
+        }
+    }
+
+    private void RestoreLayout()
+    {
+        if (SelectedLayout is not { } layout)
+            return;
+
+        var result = LayoutService.Restore(layout);
+        Activate(); // Restored windows come to the front; keep the result visible.
+
+        var status = $"Restored {CountWindows(result.Restored)} from \"{layout.Name}\".";
+        if (result.NotOpen.Count > 0)
+            status += $" Not open: {ListApps(result.NotOpen)}.";
+        if (result.Failed.Count > 0)
+            status += $" Couldn't move: {ListApps(result.Failed)} (running as administrator or not responding).";
+        StatusText.Text = status;
+    }
+
+    private static string CountWindows(int count) => count == 1 ? "1 window" : $"{count} windows";
+
+    private static string ListApps(IEnumerable<SavedWindow> windows) =>
+        string.Join(", ", windows.Select(w => w.ProcessName).Distinct().Order());
+
+    private bool Confirm(string question) =>
+        MessageBox.Show(this, question, "SnapDeck", MessageBoxButton.YesNo, MessageBoxImage.Question,
+            MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private void UpdateLayoutButtons()
+    {
+        RestoreLayoutButton.IsEnabled = DeleteLayoutButton.IsEnabled = SelectedLayout is not null;
+        SaveLayoutButton.IsEnabled = !string.IsNullOrWhiteSpace(LayoutNameBox.Text);
+    }
+
+    private void OnLayoutSelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateLayoutButtons();
+
+    private void OnLayoutNameChanged(object sender, TextChangedEventArgs e) => UpdateLayoutButtons();
+
+    private void OnLayoutNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+            SaveLayout();
+    }
+
+    private void OnSaveLayoutClick(object sender, RoutedEventArgs e) => SaveLayout();
+
+    private void OnRestoreLayoutClick(object sender, RoutedEventArgs e) => RestoreLayout();
+
+    private void OnLayoutDoubleClick(object sender, MouseButtonEventArgs e) => RestoreLayout();
+
+    private void OnDeleteLayoutClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedLayout is not { } layout || !Confirm($"Delete the saved layout \"{layout.Name}\"?"))
+            return;
+        if (TryStoreLayouts(_layouts.Where(l => l != layout).ToList(), null))
+            StatusText.Text = $"Deleted \"{layout.Name}\".";
+    }
 }

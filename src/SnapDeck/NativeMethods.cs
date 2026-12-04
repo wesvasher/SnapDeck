@@ -16,13 +16,20 @@ internal static class NativeMethods
     public const uint GW_OWNER = 4;
 
     public const int SW_MAXIMIZE = 3;
+    public const int SW_SHOWNOACTIVATE = 4;
     public const int SW_MINIMIZE = 6;
+    public const int SW_SHOWMINNOACTIVE = 7;
     public const int SW_RESTORE = 9;
 
+    public const nint HWND_TOP = 0;
+
+    public const uint SWP_NOSIZE = 0x0001;
+    public const uint SWP_NOMOVE = 0x0002;
     public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
 
     public const uint MONITOR_DEFAULTTONEAREST = 2;
+    public const uint MONITORINFOF_PRIMARY = 1;
 
     public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
     public const int DWMWA_CLOAKED = 14;
@@ -40,13 +47,17 @@ internal static class NativeMethods
         public readonly int Height => Bottom - Top;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    /// <summary>MONITORINFOEXW: the basic monitor details plus its device name.</summary>
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct MONITORINFO
     {
         public int Size;
         public RECT Monitor;
         public RECT Work;
         public uint Flags;
+
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string DeviceName;
     }
 
     public delegate bool EnumWindowsProc(nint hwnd, nint lParam);
