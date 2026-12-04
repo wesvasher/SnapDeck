@@ -1,7 +1,116 @@
+using System.IO;
+using System.Security;
 using System.Windows;
+using System.Windows.Interop;
 
 namespace SnapDeck;
 
+/// <summary>Keeps one copy of SnapDeck running in the tray, whether or not its window is open.</summary>
 public partial class App : Application
 {
+    /// <summary>Starts SnapDeck without opening its window.</summary>
+    public const string BackgroundArgument = "--background";
+
+    private readonly AutoStart _autoStart = new(AutoStart.WindowsRunKey, Environment.ProcessPath!);
+    private Mutex? _runningMarker;
+    private EventWaitHandle? _openSignal;
+    private RegisteredWaitHandle? _openSignalWait;
+    private TrayIcon? _tray;
+    private MainWindow? _window;
+    private bool _explainedTray;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var inBackground = e.Args.Contains(BackgroundArgument);
+
+        _openSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SnapDeck.Open");
+        _runningMarker = new Mutex(false, @"Local\SnapDeck.Running", out var isFirstCopy);
+        if (!isFirstCopy)
+        {
+            if (!inBackground)
+            {
+                // Only the app the user just started may take focus, so pass that on.
+                NativeMethods.AllowSetForegroundWindow(NativeMethods.ASFW_ANY);
+                _openSignal.Set();
+            }
+            Shutdown();
+            return;
+        }
+
+        _window = new MainWindow();
+        _window.HiddenToTray += ExplainTray;
+
+        _tray = new TrayIcon(() => _window.Layouts, () => _autoStart.IsOn);
+        _tray.OpenRequested += OpenWindow;
+        _tray.RestoreRequested += RestoreFromTray;
+        _tray.AutoStartChangeRequested += SetAutoStart;
+        _tray.ExitRequested += () =>
+        {
+            _window.IsExiting = true;
+            Shutdown();
+        };
+
+        // Shortcuts and drag zones start with the window's handle, which doesn't need it to be visible.
+        new WindowInteropHelper(_window).EnsureHandle();
+        if (!inBackground)
+            OpenWindow();
+
+        _openSignalWait = ThreadPool.RegisterWaitForSingleObject(
+            _openSignal, (_, _) => Dispatcher.BeginInvoke(OpenWindow), null, Timeout.Infinite, executeOnlyOnce: false);
+    }
+
+    /// <summary>Windows is signing out or shutting down, and WPF is about to close everything.</summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_window is not null)
+            _window.IsExiting = true;
+        base.OnSessionEnding(e);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _openSignalWait?.Unregister(null);
+        _tray?.Dispose();
+        _openSignal?.Dispose();
+        _runningMarker?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void OpenWindow()
+    {
+        if (_window is null)
+            return;
+        _window.Show();
+        WindowService.Focus(new WindowInteropHelper(_window).Handle);
+    }
+
+    private void ExplainTray()
+    {
+        if (_explainedTray)
+            return;
+        _explainedTray = true;
+        _tray?.Notify("SnapDeck is still running, so shortcuts and drag zones keep working. To quit, right-click its icon here.");
+    }
+
+    private void RestoreFromTray(Layout layout)
+    {
+        if (_window is null)
+            return;
+        var complete = _window.RestoreLayout(layout, out var status);
+        if (!complete && !_window.IsVisible)
+            _tray?.Notify(status);
+    }
+
+    private void SetAutoStart(bool on)
+    {
+        try
+        {
+            _autoStart.Set(on);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or SecurityException or IOException)
+        {
+            _tray?.Notify($"Couldn't change whether SnapDeck starts with Windows: {e.Message}");
+        }
+    }
 }

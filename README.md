@@ -7,7 +7,8 @@ A native window manager for Windows 10, built with C# and WPF.
 - **Window list and search:** see open windows, then switch to, minimize or close them.
 - **Saved layouts:** save where your windows are under a name, then put them back later.
 - **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn.
-- **Hotkey snapping:** move the active window from any app while SnapDeck is open.
+- **Hotkey snapping:** move the active window from any app.
+- **System tray:** closing the window keeps SnapDeck running by the clock.
 
 | Shortcut | Action |
 | --- | --- |
@@ -34,9 +35,18 @@ dragging to cancel. Every monitor uses the same zones, scaled to fit.
 
 Zones are stored in `%LOCALAPPDATA%\SnapDeck\zones.json`.
 
+### How the tray works
+
+Closing the window hides it, and shortcuts and drag zones keep working. Click the tray icon to open it
+again, or right-click it to restore a layout, turn on **Start with Windows**, or exit. Windows may put
+the icon behind the ^ arrow by the clock.
+
+**Start with Windows** is off until you turn it on. It opens the copy of SnapDeck you turned it on from,
+so turn it on again if you move the app.
+
 ## Planned
 
-- Run in the system tray, with configurable shortcuts
+- Configurable shortcuts
 
 ## Build and run
 
@@ -45,6 +55,8 @@ Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 ```powershell
 dotnet run --project src/SnapDeck
 ```
+
+Exit SnapDeck from its tray icon before building again, because Windows locks the file while it runs.
 
 ## Known limits
 

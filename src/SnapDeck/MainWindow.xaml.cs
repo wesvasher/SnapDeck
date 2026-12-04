@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,23 +26,40 @@ public partial class MainWindow : Window
         UpdateButtons();
     }
 
+    public event Action? HiddenToTray;
+
+    public IReadOnlyList<Layout> Layouts => _layouts;
+
     private WindowInfo? Selected => WindowList.SelectedItem as WindowInfo;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
 
-        _hotkeys = new HotkeyService((HwndSource)PresentationSource.FromVisual(this));
+        _hotkeys = new HotkeyService(HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!);
         _hotkeys.ActionFailed += hotkey =>
             StatusText.Text = $"{hotkey.Description} didn't work on that window. It may be running as administrator, " +
                               "not responding, or there may be no other monitor.";
 
         StatusText.Text = _hotkeys.Unavailable.Count == 0
-            ? "Shortcuts work in any app while SnapDeck is open."
+            ? "Shortcuts and drag zones keep working when you close this window. To quit, use the icon by the clock."
             : "Already used by another app: " + string.Join(", ", _hotkeys.Unavailable.Select(h => h.Shortcut));
 
         LoadLayouts();
         StartDragZones();
+    }
+
+    /// <summary>Set when SnapDeck is quitting. Until then, closing the window only hides it.</summary>
+    public bool IsExiting { get; set; }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (IsExiting)
+            return;
+        e.Cancel = true;
+        Hide();
+        HiddenToTray?.Invoke();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -247,20 +265,26 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RestoreLayout()
+    private void RestoreSelectedLayout()
     {
         if (SelectedLayout is not { } layout)
             return;
-
-        var result = LayoutService.Restore(layout);
+        RestoreLayout(layout, out _);
         Activate(); // Restored windows come to the front; keep the result visible.
+    }
 
-        var status = $"Restored {CountWindows(result.Restored)} from \"{layout.Name}\".";
+    /// <summary>Restores a layout and returns whether every window in it was put back.</summary>
+    public bool RestoreLayout(Layout layout, out string status)
+    {
+        var result = LayoutService.Restore(layout);
+
+        status = $"Restored {CountWindows(result.Restored)} from \"{layout.Name}\".";
         if (result.NotOpen.Count > 0)
             status += $" Not open: {ListApps(result.NotOpen)}.";
         if (result.Failed.Count > 0)
             status += $" Couldn't move: {ListApps(result.Failed)} (running as administrator or not responding).";
         StatusText.Text = status;
+        return result.NotOpen.Count == 0 && result.Failed.Count == 0;
     }
 
     private static string CountWindows(int count) => count == 1 ? "1 window" : $"{count} windows";
@@ -290,9 +314,9 @@ public partial class MainWindow : Window
 
     private void OnSaveLayoutClick(object sender, RoutedEventArgs e) => SaveLayout();
 
-    private void OnRestoreLayoutClick(object sender, RoutedEventArgs e) => RestoreLayout();
+    private void OnRestoreLayoutClick(object sender, RoutedEventArgs e) => RestoreSelectedLayout();
 
-    private void OnLayoutDoubleClick(object sender, MouseButtonEventArgs e) => RestoreLayout();
+    private void OnLayoutDoubleClick(object sender, MouseButtonEventArgs e) => RestoreSelectedLayout();
 
     private void OnDeleteLayoutClick(object sender, RoutedEventArgs e)
     {
