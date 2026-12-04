@@ -29,9 +29,22 @@ window titles, which can contain document or web page names.
 
 ### How drag zones work
 
-SnapDeck starts with three equal columns. Choose **Edit zones** to draw your own or pick a preset.
-Zones can overlap, and the smallest one under the mouse is used. Let go of Shift or press Esc while
-dragging to cancel. Every monitor uses the same zones, scaled to fit.
+SnapDeck opens on the zone editor, a small picture of your screen. It starts with three equal columns.
+Changes are saved as you make them, and **Undo** (Ctrl+Z) takes them back.
+
+- **Resize or move:** drag a zone's edge or corner to resize it, or its middle to move it. Edges stick to a
+  grid and to other zones.
+- **Be precise:** hold Shift while dragging. Nothing sticks, and one pixel of mouse movement is one pixel
+  on your screen.
+- **Type exact sizes:** select a zone and edit its width, height, left and top in pixels. Up and Down change
+  a number by 1, or by 10 with Shift.
+- **Add and remove:** drag across an empty area or choose **Add zone**. Press Delete to remove the selected one.
+
+Zones can overlap, and the smallest one under the mouse is used. To use them, hold Shift while dragging a
+window by its title bar. Let go of Shift or press Esc before dropping it to cancel.
+
+Sizes are shown for the monitor the SnapDeck window is on, not counting the taskbar. Every monitor uses the
+same zones, scaled to fit.
 
 Zones are stored in `%LOCALAPPDATA%\SnapDeck\zones.json`.
 

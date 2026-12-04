@@ -87,6 +87,8 @@ public partial class App : Application
     {
         if (_window is null)
             return;
+        if (!_window.IsVisible)
+            _window.ShowZones();
         _window.Show();
         WindowService.Focus(new WindowInteropHelper(_window).Handle);
     }

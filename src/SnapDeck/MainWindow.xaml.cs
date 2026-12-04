@@ -22,7 +22,14 @@ public partial class MainWindow : Window
         InitializeComponent();
         UpdateLayoutButtons();
         HotkeyList.ItemsSource = HotkeyService.Hotkeys;
-        Activated += (_, _) => RefreshWindows();
+        Activated += (_, _) =>
+        {
+            RefreshWindows();
+            UpdateEditorScreen();
+        };
+        LocationChanged += (_, _) => UpdateEditorScreen();
+        ZonesEditor.ZonesChanged += OnZonesChanged;
+        ZonesEditor.Notice += message => StatusText.Text = message;
         RefreshWindows();
         UpdateButtons();
     }
@@ -48,6 +55,8 @@ public partial class MainWindow : Window
 
         LoadLayouts();
         StartDragZones();
+        ZonesEditor.Load(_dragZones!.Zones);
+        UpdateEditorScreen();
     }
 
     /// <summary>Set when SnapDeck is quitting. Until then, closing the window only hides it.</summary>
@@ -201,14 +210,14 @@ public partial class MainWindow : Window
 
     private void StartDragZones()
     {
-        _dragZones = new DragZoneService { Zones = ZoneEditorWindow.DefaultZones };
+        _dragZones = new DragZoneService { Zones = ZoneEditor.DefaultZones };
         _dragZones.SnapFailed += () =>
             StatusText.Text = "Couldn't move that window to the zone. It may be running as administrator or not responding.";
 
         // Add to the status instead of replacing it, so a problem with layouts stays visible.
         if (!_dragZones.IsAvailable)
         {
-            ZonePanel.IsEnabled = false;
+            ZonesEditor.IsEnabled = false;
             StatusText.Text += " Drag zones are off because Windows didn't allow them to start.";
             return;
         }
@@ -223,39 +232,43 @@ public partial class MainWindow : Window
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Saving now could overwrite zones we weren't able to read.
-            ZonePanel.IsEnabled = false;
+            ZonesEditor.IsEnabled = false;
             StatusText.Text += $" The default zones are in use because the saved file couldn't be opened: {e.Message}";
         }
     }
 
-    private void OnEditZonesClick(object sender, RoutedEventArgs e)
+    /// <summary>Goes back to the zone editor, which is what SnapDeck opens with.</summary>
+    public void ShowZones() => ZonesTab.IsSelected = true;
+
+    /// <summary>The editor shows pixel sizes for the monitor this window is on.</summary>
+    private void UpdateEditorScreen()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != 0)
+            ZonesEditor.SetScreen(WindowService.GetWorkArea(
+                NativeMethods.MonitorFromWindow(handle, NativeMethods.MONITOR_DEFAULTTONEAREST)));
+    }
+
+    private void OnZonesChanged(IReadOnlyList<Zone> zones)
     {
         if (_dragZones is null)
             return;
 
-        var area = WindowService.GetWorkArea(NativeMethods.MonitorFromWindow(
-            new WindowInteropHelper(this).Handle, NativeMethods.MONITOR_DEFAULTTONEAREST));
-        var editor = new ZoneEditorWindow(_dragZones.Zones, area.Width / (double)area.Height) { Owner = this };
-        if (editor.ShowDialog() != true)
-            return;
-
+        _dragZones.Zones = zones;
         try
         {
-            _zoneStore.Save(editor.Zones);
+            _zoneStore.Save(zones);
+            StatusText.Text = zones.Count switch
+            {
+                0 => "Saved with no zones, so dragging with Shift does nothing.",
+                1 => "Saved 1 zone.",
+                var count => $"Saved {count} zones.",
+            };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            StatusText.Text = $"Couldn't save your zones: {ex.Message}";
-            return;
+            StatusText.Text = $"These zones work until SnapDeck closes, but they couldn't be saved: {e.Message}";
         }
-
-        _dragZones.Zones = editor.Zones;
-        StatusText.Text = editor.Zones.Count switch
-        {
-            0 => "Saved with no zones, so dragging with Shift does nothing.",
-            1 => "Saved 1 zone.",
-            var count => $"Saved {count} zones.",
-        };
     }
 
     private void ShowLayouts(IEnumerable<Layout> layouts, string? selectName)
