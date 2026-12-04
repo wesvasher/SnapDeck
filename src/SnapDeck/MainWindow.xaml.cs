@@ -13,9 +13,10 @@ public partial class MainWindow : Window
     private List<WindowInfo> _shown = [];
     private readonly LayoutStore _layoutStore = new(LayoutStore.DefaultPath);
     private List<Layout> _layouts = [];
-    private readonly ZoneStore _zoneStore = new(ZoneStore.DefaultPath);
+    private readonly ZoneDesigns _designs = new(new(ZoneDesignStore.DefaultPath), new(ZoneStore.DefaultPath));
     private DragZoneService? _dragZones;
     private bool _isShowingAutoStart;
+    private bool _isShowingDesigns;
 
     public MainWindow()
     {
@@ -41,6 +42,11 @@ public partial class MainWindow : Window
 
     public IReadOnlyList<Layout> Layouts => _layouts;
 
+    public IReadOnlyList<ZoneDesign> Designs => _designs.All;
+
+    /// <summary>False if the saved designs can't be changed safely.</summary>
+    public bool CanChangeDesigns => ZonesPanel.IsEnabled;
+
     private WindowInfo? Selected => WindowList.SelectedItem as WindowInfo;
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -56,7 +62,7 @@ public partial class MainWindow : Window
 
         LoadLayouts();
         StartDragZones();
-        ZonesEditor.Load(_dragZones!.Zones);
+        ShowDesigns();
         UpdateEditorScreen();
     }
 
@@ -211,29 +217,28 @@ public partial class MainWindow : Window
 
     private void StartDragZones()
     {
-        _dragZones = new DragZoneService { Zones = ZoneEditor.DefaultZones };
+        _dragZones = new DragZoneService { Zones = _designs.Current.Zones };
         _dragZones.SnapFailed += () =>
             StatusText.Text = "Couldn't move that window to the zone. It may be running as administrator or not responding.";
 
         // Add to the status instead of replacing it, so a problem with layouts stays visible.
         if (!_dragZones.IsAvailable)
         {
-            ZonesEditor.IsEnabled = false;
+            ZonesPanel.IsEnabled = false;
             StatusText.Text += " Drag zones are off because Windows didn't allow them to start.";
             return;
         }
 
         try
         {
-            if (_zoneStore.Load(out var setAsidePath) is { } zones)
-                _dragZones.Zones = zones;
+            _designs.Load(out var setAsidePath);
             if (setAsidePath is not null)
                 StatusText.Text += $" Your zones couldn't be read, so the defaults are in use. The file was kept as {setAsidePath}.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Saving now could overwrite zones we weren't able to read.
-            ZonesEditor.IsEnabled = false;
+            ZonesPanel.IsEnabled = false;
             StatusText.Text += $" The default zones are in use because the saved file couldn't be opened: {e.Message}";
         }
     }
@@ -258,20 +263,91 @@ public partial class MainWindow : Window
             return;
 
         _dragZones.Zones = zones;
+        if (!TryChangeDesigns(() => _designs.SetZones(zones)))
+            return;
+        StatusText.Text = $"Saved \"{_designs.Current.Name}\" with " + zones.Count switch
+        {
+            0 => "no zones, so dragging with Shift does nothing.",
+            1 => "1 zone.",
+            var count => $"{count} zones.",
+        };
+    }
+
+    /// <summary>Shows the saved designs and puts the current one to use.</summary>
+    private void ShowDesigns()
+    {
+        _isShowingDesigns = true;
+        DesignBox.ItemsSource = _designs.All.Select(d => d.Name).ToList();
+        DesignBox.SelectedItem = _designs.Current.Name;
+        _isShowingDesigns = false;
+
+        DeleteDesignButton.IsEnabled = _designs.All.Count > 1;
+        ZonesEditor.Load(_designs.Current.Zones);
+        if (_dragZones is not null)
+            _dragZones.Zones = _designs.Current.Zones;
+    }
+
+    private bool TryChangeDesigns(Action change)
+    {
         try
         {
-            _zoneStore.Save(zones);
-            StatusText.Text = zones.Count switch
-            {
-                0 => "Saved with no zones, so dragging with Shift does nothing.",
-                1 => "Saved 1 zone.",
-                var count => $"Saved {count} zones.",
-            };
+            change();
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            StatusText.Text = $"These zones work until SnapDeck closes, but they couldn't be saved: {e.Message}";
+            StatusText.Text = $"This change works until SnapDeck closes, but it couldn't be saved: {e.Message}";
+            return false;
         }
+    }
+
+    public void SelectDesign(string name)
+    {
+        var saved = TryChangeDesigns(() => _designs.Select(name));
+        ShowDesigns();
+        if (saved)
+            StatusText.Text = $"Now using \"{_designs.Current.Name}\".";
+    }
+
+    private void OnDesignSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isShowingDesigns && DesignBox.SelectedItem is string name)
+            SelectDesign(name);
+    }
+
+    private void OnNewDesignClick(object sender, RoutedEventArgs e)
+    {
+        if (NamePrompt.Ask(this, "New zone design", "", _designs.Contains) is not { } name)
+            return;
+        var saved = TryChangeDesigns(() => _designs.AddCopy(name));
+        ShowDesigns();
+        if (saved)
+            StatusText.Text = $"Created \"{name}\" as a copy. Changes you make now are saved to it.";
+    }
+
+    private void OnRenameDesignClick(object sender, RoutedEventArgs e)
+    {
+        var current = _designs.Current.Name;
+
+        // Its own name isn't taken, so that changing only the capitals works.
+        bool IsTaken(string name) => _designs.Contains(name) && !name.Equals(current, StringComparison.CurrentCultureIgnoreCase);
+        if (NamePrompt.Ask(this, "Rename zone design", current, IsTaken) is not { } name)
+            return;
+        var saved = TryChangeDesigns(() => _designs.Rename(name));
+        ShowDesigns();
+        if (saved)
+            StatusText.Text = $"Renamed to \"{name}\".";
+    }
+
+    private void OnDeleteDesignClick(object sender, RoutedEventArgs e)
+    {
+        var name = _designs.Current.Name;
+        if (!Confirm($"Delete the zone design \"{name}\"?"))
+            return;
+        var saved = TryChangeDesigns(_designs.DeleteCurrent);
+        ShowDesigns();
+        if (saved)
+            StatusText.Text = $"Deleted \"{name}\". Now using \"{_designs.Current.Name}\".";
     }
 
     private void ShowLayouts(IEnumerable<Layout> layouts, string? selectName)

@@ -21,7 +21,18 @@
 
         <TabControl>
             <TabItem x:Name="ZonesTab" Header="Zones" Padding="14,5">
-                <local:ZoneEditor x:Name="ZonesEditor" Margin="12" />
+                <DockPanel x:Name="ZonesPanel" Margin="12">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Label Content="_Design" Target="{Binding ElementName=DesignBox}" Padding="0,5,8,5" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="NewDesignButton" Content="_New..." Margin="8,0,8,0" Click="OnNewDesignClick" />
+                            <Button x:Name="RenameDesignButton" Content="Rena_me..." Click="OnRenameDesignClick" />
+                            <Button x:Name="DeleteDesignButton" Content="D_elete..." Margin="0" Click="OnDeleteDesignClick" />
+                        </StackPanel>
+                        <ComboBox x:Name="DesignBox" Padding="8,5" SelectionChanged="OnDesignSelected" />
+                    </DockPanel>
+                    <local:ZoneEditor x:Name="ZonesEditor" />
+                </DockPanel>
             </TabItem>
 
             <TabItem Header="Windows" Padding="14,5">

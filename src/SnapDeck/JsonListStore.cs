@@ -64,11 +64,18 @@ public sealed class LayoutStore(string path) : JsonListStore<Layout>(path)
     protected override bool IsValid(Layout layout) => layout.Windows.All(w => w is not null);
 }
 
+/// <summary>The single set of zones that SnapDeck saved before it had designs.</summary>
 public sealed class ZoneStore(string path) : JsonListStore<Zone>(path)
 {
     public static string DefaultPath { get; } = InDataFolder("zones.json");
 
-    protected override bool IsValid(Zone zone) =>
-        zone is { Left: >= 0, Top: >= 0, Right: <= 1, Bottom: <= 1 }
-        && zone.Left < zone.Right && zone.Top < zone.Bottom;
+    protected override bool IsValid(Zone zone) => Zone.IsUsable(zone);
+}
+
+public sealed class ZoneDesignStore(string path) : JsonListStore<ZoneDesign>(path)
+{
+    public static string DefaultPath { get; } = InDataFolder("zone-designs.json");
+
+    protected override bool IsValid(ZoneDesign design) =>
+        !string.IsNullOrWhiteSpace(design.Name) && design.Zones.All(Zone.IsUsable);
 }

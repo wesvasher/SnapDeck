@@ -18,6 +18,11 @@ public sealed record Zone(double Left, double Top, double Right, double Bottom)
     public static readonly Zone CenterThird = new(1 / 3.0, 0, 2 / 3.0, 1);
     public static readonly Zone RightThird = new(2 / 3.0, 0, 1, 1);
 
+    /// <summary>Checks a zone read from a file.</summary>
+    internal static bool IsUsable(Zone? zone) =>
+        zone is { Left: >= 0, Top: >= 0, Right: <= 1, Bottom: <= 1 }
+        && zone.Left < zone.Right && zone.Top < zone.Bottom;
+
     /// <summary>The zone at a point. Where zones overlap, the smallest wins, so every zone can be reached.</summary>
     internal static Zone? Find(IEnumerable<Zone> zones, NativeMethods.RECT area, NativeMethods.POINT point) => zones
         .Where(z =>

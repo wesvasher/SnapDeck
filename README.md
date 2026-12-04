@@ -6,7 +6,8 @@ A native window manager for Windows 10, built with C# and WPF.
 
 - **Window list and search:** see open windows, then switch to, minimize or close them.
 - **Saved layouts:** save where your windows are under a name, then put them back later.
-- **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn.
+- **Drag zones:** hold Shift while dragging a window, then drop it on a zone you've drawn. Save as many
+  zone designs as you like.
 - **Layout switcher:** press Ctrl+Alt+L in any app to see your layouts and pick one.
 - **System tray:** SnapDeck runs by the clock, with no taskbar button, and starts with Windows.
 
@@ -35,18 +36,23 @@ Changes are saved as you make them, and **Undo** (Ctrl+Z) takes them back.
   a number by 1, or by 10 with Shift.
 - **Add and remove:** drag across an empty area or choose **Add zone**. Press Delete to remove the selected one.
 
+**Designs** are named sets of zones. Pick one in the **Design** box or from the tray menu, and its zones are used
+straight away. Edits are saved to the design you picked. **New** starts from a copy of it, so your original stays
+as it was.
+
 Zones can overlap, and the smallest one under the mouse is used. To use them, hold Shift while dragging a
 window by its title bar. Let go of Shift or press Esc before dropping it to cancel.
 
 Sizes are shown for the monitor the SnapDeck window is on, not counting the taskbar. Every monitor uses the
 same zones, scaled to fit.
 
-Zones are stored in `%LOCALAPPDATA%\SnapDeck\zones.json`.
+Designs are stored in `%LOCALAPPDATA%\SnapDeck\zone-designs.json`. Zones saved by version 0.1.0 become a design
+called "My zones".
 
 ### How the tray works
 
 Closing or minimizing the window hides it, and Ctrl+Alt+L and drag zones keep working. Click the tray icon to open it
-again, or right-click it to restore a layout, change **Start with Windows**, or exit. Windows may put
+again, or right-click it to restore a layout, switch zone design, change **Start with Windows**, or exit. Windows may put
 the icon behind the ^ arrow by the clock.
 
 **Start with Windows** is on by default and opens SnapDeck in the tray when you sign in. Turn it off in

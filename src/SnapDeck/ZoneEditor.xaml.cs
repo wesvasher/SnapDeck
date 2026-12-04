@@ -54,6 +54,7 @@ public partial class ZoneEditor : UserControl
 
     public void Load(IEnumerable<Zone> zones)
     {
+        Surface.ReleaseMouseCapture(); // Cancels any drag.
         _zones = zones.ToList();
         _undo.Clear();
         _selected = _zones.Count > 0 ? 0 : -1;

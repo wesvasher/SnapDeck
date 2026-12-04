@@ -9,13 +9,17 @@ internal sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private readonly ContextMenuStrip _menu = new();
     private readonly ToolStripMenuItem _layouts = new("Restore &layout");
+    private readonly ToolStripMenuItem _designs = new("&Zone design");
     private readonly ToolStripMenuItem _autoStart = new("&Start with Windows");
     private readonly Func<IEnumerable<Layout>> _getLayouts;
+    private readonly Func<IEnumerable<ZoneDesign>> _getDesigns;
     private readonly Func<bool> _isAutoStartOn;
 
-    public TrayIcon(Func<IEnumerable<Layout>> getLayouts, Func<bool> isAutoStartOn)
+    /// <param name="getDesigns">The designs that can be chosen, or none if they can't be changed.</param>
+    public TrayIcon(Func<IEnumerable<Layout>> getLayouts, Func<IEnumerable<ZoneDesign>> getDesigns, Func<bool> isAutoStartOn)
     {
         _getLayouts = getLayouts;
+        _getDesigns = getDesigns;
         _isAutoStartOn = isAutoStartOn;
 
         var open = new ToolStripMenuItem("&Open SnapDeck", null, (_, _) => OpenRequested?.Invoke());
@@ -26,6 +30,7 @@ internal sealed class TrayIcon : IDisposable
         _menu.Items.AddRange([
             open,
             _layouts,
+            _designs,
             new ToolStripSeparator(),
             _autoStart,
             new ToolStripSeparator(),
@@ -52,6 +57,7 @@ internal sealed class TrayIcon : IDisposable
 
     public event Action? OpenRequested;
     public event Action<Layout>? RestoreRequested;
+    public event Action<string>? DesignRequested;
     public event Action<bool>? AutoStartChangeRequested;
     public event Action? ExitRequested;
 
@@ -69,13 +75,23 @@ internal sealed class TrayIcon : IDisposable
     {
         _autoStart.Checked = _isAutoStartOn();
 
-        while (_layouts.DropDownItems.Count > 0)
-            _layouts.DropDownItems[0].Dispose(); // Disposing an item also removes it.
-        foreach (var layout in _getLayouts())
+        Fill(_layouts, _getLayouts(), l => l.Name, l => RestoreRequested?.Invoke(l), _ => false);
+        Fill(_designs, _getDesigns(), d => d.Name, d => DesignRequested?.Invoke(d.Name), d => d.IsCurrent);
+    }
+
+    private static void Fill<T>(ToolStripMenuItem menu, IEnumerable<T> items, Func<T, string> getName, Action<T> choose,
+        Func<T, bool> isChecked)
+    {
+        while (menu.DropDownItems.Count > 0)
+            menu.DropDownItems[0].Dispose(); // Disposing an item also removes it.
+        foreach (var item in items)
         {
             // A single & would be read as a keyboard shortcut marker.
-            _layouts.DropDownItems.Add(layout.Name.Replace("&", "&&"), null, (_, _) => RestoreRequested?.Invoke(layout));
+            menu.DropDownItems.Add(new ToolStripMenuItem(getName(item).Replace("&", "&&"), null, (_, _) => choose(item))
+            {
+                Checked = isChecked(item),
+            });
         }
-        _layouts.Enabled = _layouts.DropDownItems.Count > 0;
+        menu.Enabled = menu.DropDownItems.Count > 0;
     }
 }

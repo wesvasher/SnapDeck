@@ -47,15 +47,21 @@ public partial class App : Application
         _window.AutoStartChangeRequested += SetAutoStart;
         _window.ShowAutoStart(_autoStart.IsOn);
 
-        _tray = new TrayIcon(() => _window.Layouts, () => _autoStart.IsOn);
+        _tray = new TrayIcon(() => _window.Layouts, () => _window.CanChangeDesigns ? _window.Designs : [], () => _autoStart.IsOn);
         _tray.OpenRequested += OpenWindow;
         _tray.RestoreRequested += layout => Restore(layout);
+        _tray.DesignRequested += _window.SelectDesign;
         _tray.AutoStartChangeRequested += SetAutoStart;
         _tray.ExitRequested += Quit;
 
         // On the first run this turns it on, and after that it keeps the startup list up to date.
         if (AutoStart.IsSupported)
             ChangeAutoStart(_autoStart.Apply);
+
+        // The install script uses this. Being stopped by force would leave a dead icon in the tray.
+        _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SnapDeck.Exit");
+        _exitSignalWait = ThreadPool.RegisterWaitForSingleObject(
+            _exitSignal, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, executeOnlyOnce: true);
 
         // The shortcut and drag zones start with the window's handle, which doesn't need it to be visible.
         new WindowInteropHelper(_window).EnsureHandle();
@@ -64,11 +70,6 @@ public partial class App : Application
 
         _openSignalWait = ThreadPool.RegisterWaitForSingleObject(
             _openSignal, (_, _) => Dispatcher.BeginInvoke(OpenWindow), null, Timeout.Infinite, executeOnlyOnce: false);
-
-        // The install script uses this. Being stopped by force would leave a dead icon in the tray.
-        _exitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SnapDeck.Exit");
-        _exitSignalWait = ThreadPool.RegisterWaitForSingleObject(
-            _exitSignal, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, executeOnlyOnce: true);
     }
 
     /// <summary>Windows is signing out or shutting down, and WPF is about to close everything.</summary>
