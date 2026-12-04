@@ -62,7 +62,13 @@ out code doesn't affect the installed copy.
 
 - Configurable shortcuts
 
-## Install
+## Download
+
+Get the zip from the [latest release](https://github.com/wesvasher/SnapDeck/releases/latest), extract it to a
+folder you'll keep, and run `SnapDeck.exe`. It needs 64-bit Windows 10 and nothing else. The app isn't signed,
+so Windows may warn you the first time: choose **More info**, then **Run anyway**.
+
+## Install from source
 
 Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). From the project folder:
 
